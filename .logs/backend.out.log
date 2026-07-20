@@ -1,0 +1,5 @@
+
+> tiffany-chatbot-backend@1.0.0 start
+> node server.js
+
+Tiffany chatbot API is running on port 5000
