@@ -44,7 +44,7 @@ Current implementation:
 
 ### 3. Close Sales
 
-Status: partially covered.
+Status: covered for the website-chat prototype.
 
 Current implementation:
 
@@ -52,12 +52,14 @@ Current implementation:
 - Ada STD order tables:
   - `TCNTTfyOrdHD`
   - `TCNTTfyOrdDT`
-- Bot can ask for customer name, contact, and delivery details in mock mode.
-
-Remaining:
-
-- Connect chat flow to automatically call `/api/order` from the UI or future channel adapter.
-- Add validation for customer phone, address, payment method, and order confirmation.
+- Gemini can select the allowlisted `prepareOrder`, `confirmOrder`, and `cancelOrder` tools.
+- The order draft persists in structured conversation state.
+- The bot collects the selected product, quantity, customer name, phone, delivery address, and payment preference.
+- `confirmOrder` requires an explicit customer confirmation after the draft is complete.
+- Backend reloads product name, price, and stock from SQL Server and creates the order in a transaction.
+- Stock is decremented only when the order transaction succeeds.
+- An idempotency key prevents duplicate orders after retries.
+- New orders remain pending payment because payment verification is outside the current scope.
 
 ## Channel Coverage
 

@@ -11,8 +11,14 @@ export function errorHandler(error, req, res, _next) {
     message: error.message
   });
 
+  if (error.retryAfterSeconds) {
+    res.set('Retry-After', String(error.retryAfterSeconds));
+  }
+
   res.status(statusCode).json({
     message: error.message ?? 'Internal server error',
+    ...(error.code ? { code: error.code } : {}),
+    ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
     ...(env.nodeEnv === 'development' ? { stack: error.stack } : {})
   });
 }

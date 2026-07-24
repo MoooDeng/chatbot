@@ -1,5 +1,11 @@
 import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+const backendRoot = path.resolve(currentDir, '../..');
+
+dotenv.config({ path: path.join(backendRoot, '.env'), override: true });
 dotenv.config({ override: true });
 
 function required(name) {
@@ -36,7 +42,7 @@ export const env = {
   openAiApiKey: usesOpenAi ? required('OPENAI_API_KEY') : process.env.OPENAI_API_KEY,
   openAiAssistantId: usesOpenAi ? required('OPENAI_ASSISTANT_ID') : process.env.OPENAI_ASSISTANT_ID,
   geminiApiKey: usesGemini ? required('GEMINI_API_KEY') : process.env.GEMINI_API_KEY,
-  geminiModel: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash',
+  geminiModel: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite',
   sql: {
     server: required('SQL_SERVER'),
     port: Number(process.env.SQL_PORT ?? 1433),

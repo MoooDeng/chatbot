@@ -10,9 +10,9 @@ export function logError(scope, message, meta = {}) {
   console.error(formatLogLine('error', scope, message, meta));
 }
 
-export function maskText(value, visible = 24) {
+export function maskText(value) {
   if (!value) return '';
-  return value.length <= visible ? value : `${value.slice(0, visible)}...`;
+  return `[text:${String(value).length} chars]`;
 }
 
 function formatLogLine(level, scope, message, meta) {

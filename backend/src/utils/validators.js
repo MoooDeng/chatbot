@@ -11,3 +11,16 @@ export function assertPositiveNumber(value, fieldName) {
     throw new HttpError(400, `${fieldName} must be a positive number`);
   }
 }
+
+export function assertIntegerInRange(value, fieldName, minimum, maximum) {
+  if (
+    !Number.isInteger(value)
+    || value < minimum
+    || value > maximum
+  ) {
+    throw new HttpError(
+      400,
+      `${fieldName} must be an integer from ${minimum} to ${maximum}`
+    );
+  }
+}

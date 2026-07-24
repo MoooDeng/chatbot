@@ -1,26 +1,49 @@
-import { insertOrder } from '../models/orderModel.js';
-import { assertNonEmptyString, assertPositiveNumber } from '../utils/validators.js';
+import { createOrderFromCatalog } from '../models/orderModel.js';
+import {
+  assertIntegerInRange,
+  assertNonEmptyString
+} from '../utils/validators.js';
 import { logError, logInfo } from '../utils/logger.js';
 
 export async function createOrder(req, res, next) {
   try {
-    const { CustomerName, ProductID, ProductName, TotalPrice, ThreadID } = req.body;
+    const {
+      CustomerName,
+      CustomerPhone,
+      CustomerEmail,
+      DeliveryAddress,
+      PaymentMethod,
+      ProductID,
+      Quantity = 1,
+      ThreadID,
+      IdempotencyKey
+    } = req.body;
+    const requestIdempotencyKey = req.get('Idempotency-Key') ?? IdempotencyKey;
+
     logInfo('order.controller', 'incoming order request', {
       productId: ProductID,
-      totalPrice: TotalPrice,
+      quantity: Quantity,
       threadId: ThreadID ?? null
     });
 
     assertNonEmptyString(CustomerName, 'CustomerName');
+    assertNonEmptyString(CustomerPhone, 'CustomerPhone');
+    assertNonEmptyString(DeliveryAddress, 'DeliveryAddress');
+    assertNonEmptyString(PaymentMethod, 'PaymentMethod');
     assertNonEmptyString(ProductID, 'ProductID');
-    assertPositiveNumber(TotalPrice, 'TotalPrice');
+    assertNonEmptyString(requestIdempotencyKey, 'Idempotency-Key');
+    assertIntegerInRange(Number(Quantity), 'Quantity', 1, 10);
 
-    const order = await insertOrder({
+    const order = await createOrderFromCatalog({
       customerName: CustomerName,
-      productId: ProductID,
-      productName: ProductName,
-      totalPrice: TotalPrice,
-      threadId: ThreadID
+      customerPhone: CustomerPhone,
+      customerEmail: CustomerEmail,
+      deliveryAddress: DeliveryAddress,
+      paymentMethod: PaymentMethod,
+      productCode: ProductID,
+      quantity: Number(Quantity),
+      threadId: ThreadID,
+      idempotencyKey: requestIdempotencyKey
     });
 
     res.status(201).json({
@@ -28,9 +51,9 @@ export async function createOrder(req, res, next) {
       order
     });
     logInfo('order.controller', 'order created', {
-      docNo: order?.FTXohDocNo,
-      productId: order?.FTPdtCode,
-      totalPrice: order?.FCXohGrand
+      orderNo: order?.orderNo,
+      productId: order?.productCode,
+      totalPrice: order?.totalPrice
     });
   } catch (error) {
     logError('order.controller', 'order request failed', {

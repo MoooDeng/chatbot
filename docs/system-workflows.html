@@ -1,0 +1,1561 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tiffany Chatbot - Current Architecture & Workflows</title>
+    <style>
+      :root {
+        --tiffany: #81d8d0;
+        --tiffany-dark: #0a605c;
+        --ink: #18302f;
+        --muted: #61716f;
+        --line: #d8e4e2;
+        --soft: #eff8f7;
+        --surface: #ffffff;
+        --canvas: #f5f8f7;
+        --blue: #eaf2fb;
+        --blue-line: #aac4e2;
+        --amber: #fff6df;
+        --amber-line: #dfbf71;
+        --red: #fff0ef;
+        --red-line: #dba7a2;
+        --green: #eaf7ef;
+        --green-line: #9bc9aa;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--canvas);
+        font-family:
+          Inter,
+          "Noto Sans Thai",
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        line-height: 1.65;
+      }
+
+      main {
+        width: min(1180px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 28px 0 64px;
+      }
+
+      header {
+        padding: 18px 0 26px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        max-width: 900px;
+        margin-bottom: 10px;
+        font-size: clamp(1.9rem, 4vw, 2.7rem);
+        line-height: 1.18;
+        letter-spacing: 0;
+      }
+
+      h2 {
+        margin-bottom: 14px;
+        font-size: 1.3rem;
+        line-height: 1.35;
+        letter-spacing: 0;
+      }
+
+      h3 {
+        margin-bottom: 8px;
+        font-size: 1rem;
+        letter-spacing: 0;
+      }
+
+      p:last-child {
+        margin-bottom: 0;
+      }
+
+      a {
+        color: var(--tiffany-dark);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+      }
+
+      code {
+        padding: 2px 5px;
+        border: 1px solid #d5e4e2;
+        border-radius: 4px;
+        color: #103d3a;
+        background: #f4fbfa;
+        font-family: Consolas, "SFMono-Regular", monospace;
+        font-size: 0.9em;
+      }
+
+      section {
+        padding: 28px 0;
+        border-bottom: 1px solid var(--line);
+        scroll-margin-top: 16px;
+      }
+
+      .eyebrow {
+        margin-bottom: 6px;
+        color: var(--tiffany-dark);
+        font-size: 0.78rem;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+
+      .lead {
+        max-width: 940px;
+        margin-bottom: 14px;
+        color: var(--muted);
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .tag {
+        display: inline-block;
+        padding: 4px 9px;
+        border: 1px solid #afd8d4;
+        border-radius: 4px;
+        color: #174946;
+        background: #eaf8f7;
+        font-size: 0.82rem;
+        font-weight: 700;
+      }
+
+      .toc {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px 18px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .toc a {
+        display: block;
+        padding: 7px 0;
+        border-bottom: 1px solid var(--line);
+        text-decoration: none;
+      }
+
+      .component-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .component {
+        min-height: 150px;
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+
+      .component strong {
+        display: block;
+        margin-bottom: 5px;
+      }
+
+      .component p,
+      li,
+      td {
+        color: var(--muted);
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .panel {
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+
+      .diagram {
+        width: 100%;
+        overflow-x: auto;
+        padding: 4px 0 8px;
+      }
+
+      svg {
+        display: block;
+        min-width: 1040px;
+        width: 100%;
+        height: auto;
+      }
+
+      .diagram-main svg {
+        width: 100%;
+        min-width: 0;
+        max-width: 1600px;
+        margin: 0 auto;
+      }
+
+      .diagram-main {
+        width: min(1560px, calc(100vw - 32px));
+        max-width: calc(100vw - 32px);
+        margin-left: 50%;
+        overflow: hidden;
+        transform: translateX(-50%);
+      }
+
+      .box {
+        fill: #ffffff;
+        stroke: #b8cfcc;
+        stroke-width: 1.4;
+      }
+
+      .box-ui {
+        fill: #eaf8f7;
+        stroke: #7bc8c1;
+      }
+
+      .box-ai {
+        fill: var(--amber);
+        stroke: var(--amber-line);
+      }
+
+      .box-db {
+        fill: var(--blue);
+        stroke: var(--blue-line);
+      }
+
+      .box-order {
+        fill: var(--green);
+        stroke: var(--green-line);
+      }
+
+      .box-guard {
+        fill: var(--red);
+        stroke: var(--red-line);
+      }
+
+      .arrow {
+        fill: none;
+        stroke: #627d7a;
+        stroke-width: 1.8;
+        marker-end: url(#arrow-main);
+      }
+
+      .arrow-checkout {
+        fill: none;
+        stroke: #3d7a5a;
+        stroke-width: 1.8;
+        marker-end: url(#arrow-checkout);
+      }
+
+      .dash {
+        stroke-dasharray: 6 5;
+      }
+
+      .svg-label {
+        fill: #173b39;
+        font-size: 14px;
+        font-weight: 800;
+      }
+
+      .svg-small {
+        fill: #61716f;
+        font-size: 11px;
+      }
+
+      .svg-payload-title {
+        fill: #335b58;
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+
+      .svg-code {
+        fill: #334744;
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 9.5px;
+      }
+
+      .svg-flow-label {
+        fill: #496966;
+        font-size: 10px;
+        font-weight: 700;
+      }
+
+      .steps {
+        counter-reset: step;
+        display: grid;
+        gap: 9px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .steps li {
+        counter-increment: step;
+        position: relative;
+        min-height: 50px;
+        padding: 12px 14px 12px 48px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+      }
+
+      .steps li::before {
+        content: counter(step);
+        position: absolute;
+        top: 12px;
+        left: 13px;
+        display: grid;
+        place-items: center;
+        width: 25px;
+        height: 25px;
+        border-radius: 50%;
+        color: #103c39;
+        background: var(--tiffany);
+        font-size: 0.78rem;
+        font-weight: 900;
+      }
+
+      .code-block {
+        display: block;
+        margin: 10px 0 0;
+        padding: 14px;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        border-radius: 7px;
+        background: #f1f7f6;
+      }
+
+      .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        min-width: 720px;
+        border-collapse: collapse;
+        border: 1px solid var(--line);
+        background: var(--surface);
+      }
+
+      th,
+      td {
+        padding: 11px 12px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        color: #285754;
+        background: #eaf5f4;
+        font-size: 0.88rem;
+      }
+
+      tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .note,
+      .warning,
+      .success {
+        margin-top: 14px;
+        padding: 13px 15px;
+        border-radius: 7px;
+      }
+
+      .note {
+        border: 1px solid var(--amber-line);
+        background: var(--amber);
+        color: #674b1c;
+      }
+
+      .warning {
+        border: 1px solid var(--red-line);
+        background: var(--red);
+        color: #71332f;
+      }
+
+      .success {
+        border: 1px solid var(--green-line);
+        background: var(--green);
+        color: #285d3d;
+      }
+
+      .example-trace {
+        display: grid;
+        gap: 8px;
+        margin-top: 14px;
+      }
+
+      .trace-row {
+        display: grid;
+        grid-template-columns: 34px minmax(150px, 0.7fr) minmax(0, 2fr);
+        gap: 12px;
+        align-items: start;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+      }
+
+      .trace-index {
+        display: grid;
+        place-items: center;
+        width: 27px;
+        height: 27px;
+        border-radius: 50%;
+        color: #103c39;
+        background: var(--tiffany);
+        font-size: 0.78rem;
+        font-weight: 900;
+      }
+
+      .trace-stage {
+        color: #294f4c;
+        font-weight: 800;
+      }
+
+      .conversation {
+        display: grid;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .utterance {
+        display: grid;
+        grid-template-columns: 92px minmax(0, 1fr);
+        gap: 10px;
+        padding: 10px 12px;
+        border-left: 3px solid var(--line);
+        background: var(--surface);
+      }
+
+      .utterance.user {
+        border-left-color: var(--tiffany-dark);
+      }
+
+      .utterance.bot {
+        border-left-color: var(--amber-line);
+      }
+
+      .utterance strong {
+        color: #294f4c;
+      }
+
+      .state-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .state-item {
+        padding: 12px;
+        border-left: 3px solid var(--tiffany);
+        background: var(--surface);
+      }
+
+      section > h3 {
+        margin-top: 22px;
+      }
+
+      .state-grid + .table-wrap,
+      .table-wrap + .steps {
+        margin-top: 14px;
+      }
+
+      .state-item strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      @media (max-width: 900px) {
+        .toc,
+        .component-grid,
+        .state-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .two-col {
+          grid-template-columns: 1fr;
+        }
+
+        .trace-row {
+          grid-template-columns: 34px minmax(0, 1fr);
+        }
+
+        .trace-row > :last-child {
+          grid-column: 2;
+        }
+      }
+
+      @media (max-width: 620px) {
+        main {
+          width: min(100% - 20px, 1180px);
+          padding-top: 14px;
+        }
+
+        .diagram-main {
+          width: calc(100vw - 20px);
+          max-width: calc(100vw - 20px);
+        }
+
+        header {
+          padding-bottom: 18px;
+        }
+
+        section {
+          padding: 22px 0;
+        }
+
+        .toc,
+        .component-grid,
+        .state-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .component {
+          min-height: auto;
+        }
+
+        .utterance {
+          grid-template-columns: 72px minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Tiffany Chatbot / Current Implementation</p>
+        <h1>โครงสร้างโปรแกรมและ Flow การทำงานปัจจุบัน</h1>
+        <p class="lead">
+          เอกสารนี้อธิบายโครงสร้างล่าสุดของ Website Chat ที่ใช้ React + TypeScript,
+          Node.js + Express, Gemini Agent และ SQL Server 2022 ฐานข้อมูล
+          <code>AdaTiffany</code> โดย AI เป็นผู้วิเคราะห์ความต้องการและเลือก action
+          ส่วน Backend เป็นผู้ตรวจสอบ tool, query ข้อมูล และควบคุม transaction จริง
+        </p>
+        <div class="meta">
+          <span class="tag">React + TypeScript</span>
+          <span class="tag">Express Layered Architecture</span>
+          <span class="tag">Gemini Flash-Lite</span>
+          <span class="tag">SQL Server 2022</span>
+          <span class="tag">Ada STD Tables</span>
+          <span class="tag">Website Channel</span>
+        </div>
+      </header>
+
+      <section id="contents">
+        <h2>สารบัญ</h2>
+        <ul class="toc">
+          <li><a href="#overview">1. ภาพรวมระบบ</a></li>
+          <li><a href="#chat-flow">2. Main Chat Flow</a></li>
+          <li><a href="#layers">3. Layered Structure</a></li>
+          <li><a href="#planner">4. AI Planner</a></li>
+          <li><a href="#tools">5. Backend Tools</a></li>
+          <li><a href="#search">6. Product Search</a></li>
+          <li><a href="#state">7. Conversation State</a></li>
+          <li><a href="#order">8. Order Flow</a></li>
+          <li><a href="#database">9. Database</a></li>
+          <li><a href="#answer">10. Answer Composer</a></li>
+          <li><a href="#security">11. Security</a></li>
+          <li><a href="#runtime">12. Runtime & Testing</a></li>
+        </ul>
+      </section>
+
+      <section id="overview">
+        <h2>1. ภาพรวมระบบ</h2>
+        <div class="component-grid">
+          <article class="component">
+            <strong>Frontend</strong>
+            <p>
+              React/Vite/TypeScript แสดงประวัติแชท เก็บ <code>threadId</code>
+              และเรียก <code>POST /api/chat</code>
+            </p>
+          </article>
+          <article class="component">
+            <strong>API Gateway</strong>
+            <p>
+              Express รับ request, ตรวจ input, จำกัด CORS, route ไป controller
+              และจัดการ error response
+            </p>
+          </article>
+          <article class="component">
+            <strong>LLM Agent</strong>
+            <p>
+              Gemini อ่านข้อความพร้อมบริบท เลือก tool ที่ Backend อนุญาต
+              และเรียบเรียงคำตอบจาก trusted result
+            </p>
+          </article>
+          <article class="component">
+            <strong>SQL Server</strong>
+            <p>
+              เก็บ product catalog, chat history, structured state และ order
+              ด้วยชื่อตารางตาม Ada STD
+            </p>
+          </article>
+        </div>
+        <div class="note">
+          หลักสำคัญ: AI ไม่ได้รับ SQL credential และไม่สร้าง SQL เอง
+          AI เลือก action กับ filter เชิงธุรกิจ ส่วน Backend เป็นผู้ประกอบ
+          parameterized query จาก allowlist เท่านั้น
+        </div>
+      </section>
+
+      <section id="chat-flow">
+        <h2>2. Main Chat Flow</h2>
+        <p class="muted">
+          ตัวอย่างในทุกบล็อกใช้คำถามเดียวกัน:
+          <code>มีสร้อยไม่เกิน 20,000 บาทไหม</code>
+          เพื่อให้เห็นว่า payload ถูกแปลง ตรวจสอบ และส่งต่ออย่างไรตลอดทั้งระบบ
+        </p>
+        <div class="diagram diagram-main">
+          <svg viewBox="0 0 1600 900" role="img" aria-label="Tiffany chatbot architecture flow with example payloads in every component">
+            <defs>
+              <marker id="arrow-main" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L9,3 z" fill="#627d7a"></path>
+              </marker>
+            </defs>
+
+            <!-- Row 1: request and planning -->
+            <rect x="24" y="48" width="270" height="150" rx="8" class="box-ui"></rect>
+            <text x="42" y="76" class="svg-label">1. React Chat UI</text>
+            <text x="42" y="99" class="svg-payload-title">POST /api/chat</text>
+            <text x="42" y="119" class="svg-code">{</text>
+            <text x="54" y="137" class="svg-code">message: "มีสร้อยไม่เกิน 20,000 บาทไหม",</text>
+            <text x="54" y="155" class="svg-code">threadId: null</text>
+            <text x="42" y="173" class="svg-code">}</text>
+            <text x="42" y="190" class="svg-small">แสดงข้อความลูกค้าในหน้าจอทันที</text>
+
+            <rect x="340" y="48" width="270" height="150" rx="8" class="box"></rect>
+            <text x="358" y="76" class="svg-label">2. /api/chat Controller</text>
+            <text x="358" y="99" class="svg-payload-title">INPUT HTTP JSON</text>
+            <text x="358" y="119" class="svg-code">message: string ✓</text>
+            <text x="358" y="137" class="svg-code">threadId: string | null ✓</text>
+            <text x="358" y="160" class="svg-payload-title">OUTPUT</text>
+            <text x="358" y="180" class="svg-code">chat({ message, threadId })</text>
+
+            <rect x="656" y="48" width="270" height="150" rx="8" class="box"></rect>
+            <text x="674" y="76" class="svg-label">3. Assistant Router</text>
+            <text x="674" y="99" class="svg-payload-title">RUNTIME CONFIG</text>
+            <text x="674" y="119" class="svg-code">AI_PROVIDER: "gemini"</text>
+            <text x="674" y="137" class="svg-code">USE_MOCK_AI: false</text>
+            <text x="674" y="160" class="svg-payload-title">ROUTE TO</text>
+            <text x="674" y="180" class="svg-code">agentOrchestrator.chat(request)</text>
+
+            <rect x="972" y="48" width="270" height="150" rx="8" class="box"></rect>
+            <text x="990" y="76" class="svg-label">4. Agent Orchestrator</text>
+            <text x="990" y="99" class="svg-payload-title">HYDRATED CONTEXT</text>
+            <text x="990" y="119" class="svg-code">history: last 12 messages</text>
+            <text x="990" y="137" class="svg-code">state: { lastSearch, checkout }</text>
+            <text x="990" y="155" class="svg-code">taxonomy: { categories, styles }</text>
+            <text x="990" y="178" class="svg-small">ควบคุม planner → tool → composer</text>
+
+            <rect x="1288" y="36" width="286" height="174" rx="8" class="box-ai"></rect>
+            <text x="1306" y="66" class="svg-label">5. Gemini Intent Planner</text>
+            <text x="1306" y="89" class="svg-payload-title">UNTRUSTED PLAN JSON</text>
+            <text x="1306" y="109" class="svg-code">{ scope: "in_scope",</text>
+            <text x="1318" y="127" class="svg-code">intent: "product_search",</text>
+            <text x="1318" y="145" class="svg-code">tool: "searchProducts",</text>
+            <text x="1318" y="163" class="svg-code">arguments: { category: "necklace",</text>
+            <text x="1330" y="181" class="svg-code">maxPrice: 20000, sortBy: "price_asc" }</text>
+            <text x="1306" y="199" class="svg-code">}</text>
+
+            <!-- Row 2: validation and data access -->
+            <rect x="972" y="292" width="270" height="158" rx="8" class="box-guard"></rect>
+            <text x="990" y="320" class="svg-label">6. Plan Validator</text>
+            <text x="990" y="343" class="svg-payload-title">CHECK AI OUTPUT</text>
+            <text x="990" y="363" class="svg-code">scope in enum ✓</text>
+            <text x="990" y="381" class="svg-code">tool in allowlist ✓</text>
+            <text x="990" y="399" class="svg-code">maxPrice is number ✓</text>
+            <text x="990" y="417" class="svg-code">limit ≤ 10 ✓</text>
+            <text x="990" y="439" class="svg-small">Output: validatedPlan (trusted)</text>
+
+            <rect x="656" y="292" width="270" height="158" rx="8" class="box"></rect>
+            <text x="674" y="320" class="svg-label">7. Tool Executor</text>
+            <text x="674" y="343" class="svg-payload-title">RESOLVED ARGUMENTS</text>
+            <text x="674" y="363" class="svg-code">category: "necklace"</text>
+            <text x="674" y="381" class="svg-code">maxPrice: 20000</text>
+            <text x="674" y="399" class="svg-code">limit: 5, offset: 0</text>
+            <text x="674" y="417" class="svg-code">navigationMode: "new_search"</text>
+            <text x="674" y="439" class="svg-small">เรียกได้เฉพาะ tool ที่ Backend อนุญาต</text>
+
+            <rect x="340" y="292" width="270" height="158" rx="8" class="box-order"></rect>
+            <text x="358" y="320" class="svg-label">8. Business Tool</text>
+            <text x="358" y="343" class="svg-payload-title">searchProducts(criteria)</text>
+            <text x="358" y="363" class="svg-code">filters: category + maxPrice</text>
+            <text x="358" y="381" class="svg-code">sort: price ASC</text>
+            <text x="358" y="399" class="svg-code">page: { limit: 5, offset: 0 }</text>
+            <text x="358" y="422" class="svg-small">บังคับ active products และกฎ pagination</text>
+            <text x="358" y="441" class="svg-small">AI ไม่ได้สร้างหรือส่ง SQL</text>
+
+            <rect x="24" y="292" width="270" height="158" rx="8" class="box-db"></rect>
+            <text x="42" y="320" class="svg-label">9. SQL Server / AdaTiffany</text>
+            <text x="42" y="343" class="svg-payload-title">PARAMETERIZED QUERY</text>
+            <text x="42" y="363" class="svg-code">@category = N'necklace'</text>
+            <text x="42" y="381" class="svg-code">@maxPrice = 20000</text>
+            <text x="42" y="399" class="svg-code">@limit = 5, @offset = 0</text>
+            <text x="42" y="422" class="svg-small">อ่านเฉพาะ row ที่ตรงเงื่อนไข</text>
+            <text x="42" y="441" class="svg-small">คืน product rows ให้ Model/Data Layer</text>
+
+            <!-- Row 3: trusted data, composition, persistence, response -->
+            <rect x="340" y="564" width="270" height="174" rx="8" class="box"></rect>
+            <text x="358" y="592" class="svg-label">10. Trusted Result DTO</text>
+            <text x="358" y="615" class="svg-payload-title">BACKEND-CREATED DATA</text>
+            <text x="358" y="635" class="svg-code">{ products: [</text>
+            <text x="370" y="653" class="svg-code">{ code: "TFY-NECK-...",</text>
+            <text x="382" y="671" class="svg-code">name: "...", price: 15900 }</text>
+            <text x="358" y="689" class="svg-code">], totalMatches: 3,</text>
+            <text x="370" y="707" class="svg-code">returnedCount: 3, hasMore: false }</text>
+            <text x="358" y="729" class="svg-small">ไม่มี SQL, password หรือ credential</text>
+
+            <rect x="656" y="564" width="270" height="174" rx="8" class="box-ai"></rect>
+            <text x="674" y="592" class="svg-label">11. Gemini Answer Composer</text>
+            <text x="674" y="615" class="svg-payload-title">GROUNDED INPUT</text>
+            <text x="674" y="635" class="svg-code">message + history + state</text>
+            <text x="674" y="653" class="svg-code">validatedPlan + trustedResult</text>
+            <text x="674" y="676" class="svg-payload-title">OUTPUT TEXT</text>
+            <text x="674" y="696" class="svg-code">"พบสร้อย 3 แบบที่ไม่เกิน</text>
+            <text x="686" y="714" class="svg-code">20,000 บาทค่ะ ..."</text>
+            <text x="674" y="730" class="svg-small">ห้ามแต่งราคา/สต็อกนอก DTO</text>
+
+            <rect x="972" y="564" width="270" height="174" rx="8" class="box-db"></rect>
+            <text x="990" y="592" class="svg-label">12. Chat Storage</text>
+            <text x="990" y="615" class="svg-payload-title">SAVE TURN + STATE</text>
+            <text x="990" y="635" class="svg-code">threadId: "gemini_abc123"</text>
+            <text x="990" y="653" class="svg-code">role: "user" / "assistant"</text>
+            <text x="990" y="671" class="svg-code">state.lastSearch.filters:</text>
+            <text x="1002" y="689" class="svg-code">{ category: "necklace",</text>
+            <text x="1014" y="707" class="svg-code">maxPrice: 20000 }</text>
+            <text x="990" y="729" class="svg-small">TCNTTfyChatHD / TCNTTfyChatDT</text>
+
+            <rect x="1288" y="564" width="286" height="174" rx="8" class="box-ui"></rect>
+            <text x="1306" y="592" class="svg-label">13. HTTP Response → React</text>
+            <text x="1306" y="615" class="svg-payload-title">STATUS 200 JSON</text>
+            <text x="1306" y="635" class="svg-code">{</text>
+            <text x="1318" y="653" class="svg-code">threadId: "gemini_abc123",</text>
+            <text x="1318" y="671" class="svg-code">answer: "พบสร้อย 3 แบบ..."</text>
+            <text x="1306" y="689" class="svg-code">}</text>
+            <text x="1306" y="712" class="svg-small">React เก็บ threadId สำหรับข้อความถัดไป</text>
+            <text x="1306" y="730" class="svg-small">และเพิ่ม answer ลง Message History</text>
+
+            <!-- Data flow arrows -->
+            <path d="M294 123 H340" class="arrow"></path>
+            <path d="M610 123 H656" class="arrow"></path>
+            <path d="M926 123 H972" class="arrow"></path>
+            <path d="M1242 123 H1288" class="arrow"></path>
+            <path d="M1431 210 C1431 252 1290 255 1242 340" class="arrow dash"></path>
+            <path d="M972 371 H926" class="arrow"></path>
+            <path d="M656 371 H610" class="arrow"></path>
+            <path d="M340 371 H294" class="arrow"></path>
+            <path d="M159 450 C159 520 275 515 340 625" class="arrow"></path>
+            <path d="M610 651 H656" class="arrow"></path>
+            <path d="M926 651 H972" class="arrow"></path>
+            <path d="M1242 651 H1288" class="arrow"></path>
+
+            <text x="304" y="111" class="svg-flow-label">HTTP JSON</text>
+            <text x="617" y="111" class="svg-flow-label">validated request</text>
+            <text x="934" y="111" class="svg-flow-label">context</text>
+            <text x="1250" y="111" class="svg-flow-label">planner prompt</text>
+            <text x="1260" y="278" class="svg-flow-label">plan JSON</text>
+            <text x="931" y="359" class="svg-flow-label">validated plan</text>
+            <text x="613" y="359" class="svg-flow-label">resolved args</text>
+            <text x="297" y="359" class="svg-flow-label">query criteria</text>
+            <text x="189" y="506" class="svg-flow-label">rows → DTO</text>
+            <text x="615" y="639" class="svg-flow-label">trusted DTO</text>
+            <text x="932" y="639" class="svg-flow-label">answer + state</text>
+            <text x="1248" y="639" class="svg-flow-label">saved result</text>
+
+            <rect x="24" y="800" width="1550" height="62" rx="8" class="box"></rect>
+            <text x="44" y="824" class="svg-payload-title">เส้นทางข้อมูลโดยย่อ</text>
+            <text x="44" y="846" class="svg-code">User JSON → Context → AI Plan (untrusted) → Validation → Backend Tool → Parameterized SQL → Trusted DTO → AI Answer → Save → HTTP Response</text>
+          </svg>
+        </div>
+        <ol class="steps">
+          <li>Frontend ส่ง <code>message</code> และ <code>threadId</code> ไปยัง <code>POST /api/chat</code></li>
+          <li>Controller ตรวจ message และส่งต่อให้ Assistant Router</li>
+          <li>Agent Orchestrator โหลด history และ structured state จาก memory หรือ SQL Server</li>
+          <li>Semantic Context โหลด taxonomy ขนาดเล็กจาก product catalog และ cache 5 นาที</li>
+          <li>Gemini สร้าง JSON plan ที่ระบุ scope, intent, tool และ arguments</li>
+          <li>Plan Validator ตรวจชื่อ tool, type, enum, จำนวนรายการ และขนาดข้อความ</li>
+          <li>Tool Executor ปรับ argument ตาม conversation state แล้วเรียก business tool ที่อนุญาต</li>
+          <li>Model query SQL Server แบบ parameterized และคืน trusted DTO</li>
+          <li>Gemini Composer เรียบเรียงคำตอบจาก plan, history, state และ trusted result</li>
+          <li>Backend บันทึก turn กับ state ลง SQL Server แล้วตอบ <code>{ threadId, answer }</code></li>
+        </ol>
+
+        <h3>ตัวอย่าง End-to-End: ลูกค้าค้นหาสร้อยตามงบ</h3>
+        <p class="muted">
+          ข้อความตัวอย่าง: <code>มีสร้อยไม่เกิน 20,000 บาทไหม</code>
+          ตารางด้านล่างผูกกับส่วนประกอบใน diagram จากซ้ายไปขวา
+        </p>
+        <div class="example-trace">
+          <div class="trace-row">
+            <span class="trace-index">1</span>
+            <span class="trace-stage">React Chat UI</span>
+            <span>เพิ่มข้อความลูกค้าลงหน้าจอทันที แล้วส่ง <code>{"message":"มีสร้อยไม่เกิน 20,000 บาทไหม","threadId":null}</code></span>
+          </div>
+          <div class="trace-row">
+            <span class="trace-index">2</span>
+            <span class="trace-stage">/api/chat + Router</span>
+            <span>Controller ตรวจว่า message ไม่ว่าง จากนั้น Router เห็นว่า <code>AI_PROVIDER=gemini</code> และส่งเข้า Agent</span>
+          </div>
+          <div class="trace-row">
+            <span class="trace-index">3</span>
+            <span class="trace-stage">Agent Orchestrator</span>
+            <span>สร้าง thread ใหม่ โหลด history/state และโหลด taxonomy เช่น category <code>necklace</code> จาก SQL Server</span>
+          </div>
+          <div class="trace-row">
+            <span class="trace-index">4</span>
+            <span class="trace-stage">Gemini Planner</span>
+            <span>คืน plan: <code>searchProducts</code> พร้อม <code>category=necklace</code>, <code>maxPrice=20000</code>, <code>sortBy=price_asc</code> และ <code>navigationMode=new_search</code></span>
+          </div>
+          <div class="trace-row">
+            <span class="trace-index">5</span>
+            <span class="trace-stage">Plan Validator</span>
+            <span>ตรวจว่า tool อยู่ใน allowlist, maxPrice เป็นตัวเลข, limit ไม่เกิน 10 และ navigationMode เป็น enum ที่อนุญาต</span>
+          </div>
+          <div class="trace-row">
+            <span class="trace-index">6</span>
+            <span class="trace-stage">Tool + SQL Server</span>
+            <span>Backend query เฉพาะสินค้าที่ active, หมวดสร้อย และราคาไม่เกิน 20,000 ด้วย parameterized SQL โดยไม่ส่ง catalog ทั้งหมดให้ AI</span>
+          </div>
+          <div class="trace-row">
+            <span class="trace-index">7</span>
+            <span class="trace-stage">Trusted Result</span>
+            <span>คืน DTO เช่น <code>{"products":[...],"totalMatches":3,"returnedCount":3,"hasMore":false}</code> โดยไม่มี SQL หรือ credential</span>
+          </div>
+          <div class="trace-row">
+            <span class="trace-index">8</span>
+            <span class="trace-stage">Answer Composer</span>
+            <span>เรียบเรียงรายการแบบมีหมายเลข ชื่อ และราคาจริง เช่น “พบ 3 แบบค่ะ 1. ... ราคา ... บาท”</span>
+          </div>
+          <div class="trace-row">
+            <span class="trace-index">9</span>
+            <span class="trace-stage">Chat Storage + Response</span>
+            <span>บันทึกข้อความและ filter ลง <code>TCNTTfyChatHD/DT</code> แล้วส่ง answer กับ threadId กลับ React</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="layers">
+        <h2>3. Layered Structure และความรับผิดชอบ</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Layer</th>
+                <th>ไฟล์หลัก</th>
+                <th>หน้าที่ปัจจุบัน</th>
+                <th>ตัวอย่าง</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Frontend Feature</td>
+                <td><code>ChatWindow.tsx</code>, <code>MessageList.tsx</code>, <code>chatService.ts</code></td>
+                <td>จัดการ UI, message state, loading/error, auto-scroll และส่ง threadId ต่อเนื่อง</td>
+                <td>ผู้ใช้กดส่ง → แสดง bubble → เรียก <code>/api/chat</code></td>
+              </tr>
+              <tr>
+                <td>Route</td>
+                <td><code>chatRoutes.js</code>, <code>orderRoutes.js</code></td>
+                <td>ประกาศ <code>/api/chat</code> และ direct order API</td>
+                <td><code>POST /api/chat</code> ถูกส่งไป <code>sendMessage</code></td>
+              </tr>
+              <tr>
+                <td>Controller</td>
+                <td><code>chatController.js</code>, <code>orderController.js</code></td>
+                <td>รับ request, validate input, log metadata และส่ง HTTP response</td>
+                <td>message ว่าง → HTTP 400; สำเร็จ → HTTP 200/201</td>
+              </tr>
+              <tr>
+                <td>Agent</td>
+                <td><code>agentOrchestrator.js</code>, <code>intentAnalyzer.js</code>, <code>planValidator.js</code>, <code>answerComposer.js</code></td>
+                <td>เข้าใจ intent, คุม agent loop, ตรวจ plan และสร้างคำตอบ grounded</td>
+                <td>“เอาที่แพงสุด” → วางแผนค้นหาแบบ <code>price_desc</code></td>
+              </tr>
+              <tr>
+                <td>State</td>
+                <td><code>conversationState.js</code>, <code>agentMemory.js</code>, <code>searchNavigation.js</code></td>
+                <td>จำตัวเลือก, filter, pagination, product references และ order draft</td>
+                <td>“ดูเพิ่ม” → ใช้ filter เดิมกับ <code>nextOffset</code></td>
+              </tr>
+              <tr>
+                <td>Tool</td>
+                <td><code>toolExecutor.js</code>, <code>productTools.js</code>, <code>policyTools.js</code>, <code>orderTools.js</code></td>
+                <td>แปลง plan เป็น business action ที่ Backend อนุญาต</td>
+                <td><code>prepareOrder</code> ตรวจสินค้าและสร้าง draft</td>
+              </tr>
+              <tr>
+                <td>Model / Data</td>
+                <td><code>productModel.js</code>, <code>chatModel.js</code>, <code>orderModel.js</code></td>
+                <td>query และ transaction กับ SQL Server ผ่าน <code>mssql</code></td>
+                <td>อ่านราคาจริง ตัดสต็อก และ insert order ใน transaction</td>
+              </tr>
+              <tr>
+                <td>Config / Utility</td>
+                <td><code>env.js</code>, <code>db.js</code>, <code>gemini.js</code>, <code>logger.js</code>, <code>errorHandler.js</code></td>
+                <td>environment, connection pool, provider client, privacy-safe log และ error mapping</td>
+                <td>Gemini quota หมด → map เป็น HTTP 429 โดยไม่เผย provider payload</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="planner">
+        <h2>4. AI Planner: AI ตัดสินใจอะไร</h2>
+        <div class="two-col">
+          <article class="panel">
+            <h3>ข้อมูลที่ Planner ได้รับ</h3>
+            <ul>
+              <li>ข้อความล่าสุดของลูกค้า</li>
+              <li>ประวัติสนทนาล่าสุด</li>
+              <li>Structured Conversation State</li>
+              <li>Business Scope และ Tool Catalog</li>
+              <li>Product taxonomy เช่น category, material, color และ style</li>
+            </ul>
+          </article>
+          <article class="panel">
+            <h3>สิ่งที่ Planner ไม่ได้รับ</h3>
+            <ul>
+              <li>SQL username/password</li>
+              <li>สิทธิ์ส่ง SQL อิสระ</li>
+              <li>ข้อมูลสินค้าทั้ง catalog ในทุก request</li>
+              <li>สิทธิ์กำหนดราคา สต็อก หรือ order number</li>
+              <li>สิทธิ์ยืนยันว่าชำระเงินแล้ว</li>
+            </ul>
+          </article>
+        </div>
+        <code class="code-block">{
+  "scope": "in_scope",
+  "confidence": 0.96,
+  "intent": "show every necklace in the current collection",
+  "toolName": "searchProducts",
+  "arguments": {
+    "category": "necklace",
+    "navigationMode": "show_all",
+    "limit": 10,
+    "offset": 0
+  },
+  "directAnswer": null,
+  "language": "th"
+}</code>
+        <div class="note">
+          ถ้าข้อความกำกวม พิมพ์ไม่ครบ หรือมีหลายความหมายที่ทำให้ query ต่างกัน
+          Planner ต้องใช้ <code>needs_clarification</code> กับ <code>toolName=none</code>
+          และถามกลับหนึ่งคำถาม แทนการเดาสี รุ่น หรือช่วงราคาเอง
+        </div>
+      </section>
+
+      <section id="tools">
+        <h2>5. Backend Tool Catalog</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>ใช้เมื่อ</th>
+                <th>ผลลัพธ์ที่เชื่อถือได้</th>
+                <th>ตัวอย่างข้อความ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>none</code></td>
+                <td>ทักทาย, ถามกลับ, ตอบจากบริบทเดิม หรือปฏิเสธเรื่องนอก scope</td>
+                <td><code>directAnswer</code> โดยไม่ query DB</td>
+                <td>“สวัสดี”, “หมายถึงสีอะไรคะ”, “กินข้าวหรือยัง”</td>
+              </tr>
+              <tr>
+                <td><code>searchProducts</code></td>
+                <td>ค้นหา แนะนำ เรียงราคา กรองหมวด วัสดุ สี style และโอกาส</td>
+                <td>สินค้า 1-10 รายการ, totalMatches, hasMore และ nextOffset</td>
+                <td>“ขอแหวนทองราคาไม่เกิน 50,000”</td>
+              </tr>
+              <tr>
+                <td><code>getProductDetail</code></td>
+                <td>ลูกค้าระบุสินค้า 1 ชิ้นหรืออ้างถึงรายการที่เลือก</td>
+                <td>รายละเอียด ราคา และสต็อกล่าสุดจาก DB</td>
+                <td>“ตัวที่ 2 ทำจากอะไร”</td>
+              </tr>
+              <tr>
+                <td><code>compareProducts</code></td>
+                <td>เปรียบเทียบสินค้า 2-5 ชิ้นที่อยู่ในบริบท</td>
+                <td>ข้อมูลปัจจุบันของทุกชิ้นก่อนเปรียบเทียบ</td>
+                <td>“เทียบตัวแรกกับตัวที่สามให้หน่อย”</td>
+              </tr>
+              <tr>
+                <td><code>getPolicy</code></td>
+                <td>delivery, payment, warranty และ return policy</td>
+                <td>ข้อความ policy ที่ Backend อนุญาต</td>
+                <td>“ส่งต่างจังหวัดกี่วัน”</td>
+              </tr>
+              <tr>
+                <td><code>prepareOrder</code></td>
+                <td>เริ่มซื้อหรือเพิ่มข้อมูลผู้รับ เบอร์ ที่อยู่ และวิธีชำระเงิน</td>
+                <td>Order draft, missingFields, authoritative price และ confirmationRequired</td>
+                <td>“เอาชิ้นนี้ 1 ชิ้น”, “ชื่อผู้รับ นาย ก.”</td>
+              </tr>
+              <tr>
+                <td><code>confirmOrder</code></td>
+                <td>ลูกค้ายืนยัน draft ที่ข้อมูลครบแล้วอย่างชัดเจน</td>
+                <td>เลข order และสถานะ <code>pending</code> จาก SQL transaction</td>
+                <td>“ยืนยันสั่งซื้อ” หลังเห็นสรุปแล้ว</td>
+              </tr>
+              <tr>
+                <td><code>cancelOrder</code></td>
+                <td>ยกเลิก draft ที่ยังไม่สร้าง order</td>
+                <td>ล้าง draft โดยไม่ยกเลิก order ที่สร้างไปแล้ว</td>
+                <td>“ยกเลิกรายการนี้ก่อน”</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="search">
+        <h2>6. Product Search และ Follow-up Navigation</h2>
+        <div class="state-grid">
+          <div class="state-item">
+            <strong><code>new_search</code></strong>
+            เริ่มคำค้นใหม่และแทน filter เดิม
+          </div>
+          <div class="state-item">
+            <strong><code>show_more</code></strong>
+            ใช้ filter เดิมกับ <code>nextOffset</code>
+          </div>
+          <div class="state-item">
+            <strong><code>show_all</code></strong>
+            เริ่มจาก offset 0 และแสดงสูงสุด 10
+          </div>
+          <div class="state-item">
+            <strong><code>broaden_search</code></strong>
+            ขยายตัวเลือกและล้าง keyword ของสินค้าที่เลือกก่อนหน้า
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ข้อความลูกค้า</th>
+                <th>Mode</th>
+                <th>Backend ทำอะไร</th>
+                <th>ผลที่ควรได้</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>“ขอดูแหวนทองไม่เกิน 50,000”</td>
+                <td><code>new_search</code></td>
+                <td>แทน filter เดิมด้วย ring + gold + maxPrice</td>
+                <td>รายการแหวนทองตามงบ เริ่มจากหน้าแรก</td>
+              </tr>
+              <tr>
+                <td>“ดูเพิ่ม”</td>
+                <td><code>show_more</code></td>
+                <td>คัดลอก filter เดิมและใช้ <code>nextOffset</code></td>
+                <td>รายการหน้าถัดไปโดยไม่ซ้ำหน้าแรก</td>
+              </tr>
+              <tr>
+                <td>“ดูทั้งหมด”</td>
+                <td><code>show_all</code></td>
+                <td>ใช้ collection เดิม, offset 0, limit 10</td>
+                <td>รวมรายการตั้งแต่ตัวแรก ไม่ใช่เฉพาะรายการที่เหลือ</td>
+              </tr>
+              <tr>
+                <td>“มีราคาอื่นไหม อยากดูหลายๆ แบบ”</td>
+                <td><code>broaden_search</code></td>
+                <td>คงหมวดหลัก ล้าง keyword สินค้าชิ้นเดียว และเริ่ม offset 0</td>
+                <td>ตัวเลือกหลายระดับราคาแทนการวนอยู่ที่สินค้าเดิม</td>
+              </tr>
+              <tr>
+                <td>“เป็นสี่”</td>
+                <td><code>needs_clarification</code></td>
+                <td>ไม่ query และถามว่า “หมายถึงอยากดูสีอะไรใช่ไหมคะ”</td>
+                <td>ลดการเดาสีหรือรุ่นผิดจากข้อความไม่สมบูรณ์</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ol class="steps">
+          <li>AI แปลงความต้องการเป็น structured filters เช่น category, min/max price, material และ sortBy</li>
+          <li><code>planValidator.js</code> จำกัดชนิดข้อมูล ค่า enum, limit สูงสุด 10 และ offset สูงสุด 1000</li>
+          <li><code>searchNavigation.js</code> บังคับ semantics ของคำว่า “ดูเพิ่ม”, “ดูทั้งหมด” และ “ดูแบบอื่น”</li>
+          <li><code>productTools.js</code> sanitize arguments แล้วเรียก <code>productModel.js</code></li>
+          <li><code>productModel.js</code> query เฉพาะข้อมูลที่ตรงเงื่อนไข ไม่โหลด catalog ทั้งหมดให้ AI</li>
+          <li>State สะสม product codes เมื่อดูหน้าถัดไป ทำให้ลูกค้าอ้างว่า “ตัวที่ 2” ต่อได้</li>
+          <li>Composer แสดงรายการแบบมีหมายเลข ชื่อ และราคาทุกรายการ โดยไม่อ้างว่ายอดนิยมหากไม่มีข้อมูลรองรับ</li>
+        </ol>
+        <div class="success">
+          ตัวอย่าง: “ดูเพิ่ม” ไม่เท่ากับ “ดูทั้งหมด” และ “มีราคาอื่นไหม”
+          จะไม่ถูกจำกัดด้วยชื่อสินค้าชิ้นเดียวจากคำตอบก่อนหน้า
+        </div>
+      </section>
+
+      <section id="state">
+        <h2>7. Conversation State และ Context Restore</h2>
+        <p class="muted">
+          State ถูกเก็บทั้งใน Node memory เพื่อความเร็ว และใน
+          <code>TCNTTfyChatHD.FTTchStateJson</code> เพื่อ restore หลัง Backend restart
+        </p>
+        <code class="code-block">{
+  "version": 2,
+  "activeFilters": {
+    "category": "necklace",
+    "sortBy": "price_asc",
+    "limit": 5,
+    "offset": 0
+  },
+  "lastSearch": {
+    "totalMatches": 7,
+    "returnedCount": 5,
+    "displayedCount": 5,
+    "hasMore": true,
+    "nextOffset": 5,
+    "navigationMode": "new_search",
+    "displayedProductCodes": ["TFY-NECK-001", "TFY-NECK-002"]
+  },
+  "selectedProductCode": "TFY-NECK-002",
+  "lastNavigationMode": "new_search",
+  "orderDraft": null,
+  "language": "th"
+}</code>
+        <div class="two-col">
+          <article class="panel">
+            <h3>State ช่วยให้เข้าใจ</h3>
+            <p>
+              “ตัวแรก”, “ตัวที่เลือก”, “มีถูกกว่านี้ไหม”, “ดูเพิ่ม”,
+              “ดูทั้งหมด”, “เอาชิ้นเดียว” และข้อมูล checkout ที่ส่งมาทีละข้อความ
+            </p>
+          </article>
+          <article class="panel">
+            <h3>สิ่งที่ State ไม่เก็บ</h3>
+            <p>
+              ไม่เก็บ product catalog ทั้งชุด และไม่ถือราคาใน state
+              เป็นแหล่งจริง เมื่อยืนยัน order Backend จะอ่านราคาและสต็อกจาก DB ใหม่
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="order">
+        <h2>8. Order Draft, Confirmation และ SQL Transaction</h2>
+        <div class="diagram">
+          <svg viewBox="0 0 1120 430" role="img" aria-label="Order confirmation workflow">
+            <defs>
+              <marker id="arrow-checkout" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L9,3 z" fill="#3d7a5a"></path>
+              </marker>
+            </defs>
+
+            <rect x="24" y="48" width="170" height="82" rx="8" class="box-ui"></rect>
+            <text x="63" y="80" class="svg-label">Purchase Intent</text>
+            <text x="52" y="104" class="svg-small">“เอาชิ้นนี้ 1 ชิ้น”</text>
+
+            <rect x="238" y="48" width="180" height="82" rx="8" class="box-order"></rect>
+            <text x="278" y="80" class="svg-label">prepareOrder</text>
+            <text x="263" y="104" class="svg-small">validate product + draft</text>
+
+            <rect x="462" y="36" width="195" height="106" rx="8" class="box"></rect>
+            <text x="505" y="69" class="svg-label">Collect Fields</text>
+            <text x="486" y="93" class="svg-small">name / phone / address</text>
+            <text x="493" y="113" class="svg-small">payment preference</text>
+
+            <rect x="701" y="48" width="180" height="82" rx="8" class="box-ai"></rect>
+            <text x="740" y="80" class="svg-label">Order Summary</text>
+            <text x="723" y="104" class="svg-small">explicit confirmation</text>
+
+            <rect x="925" y="48" width="170" height="82" rx="8" class="box-order"></rect>
+            <text x="963" y="80" class="svg-label">confirmOrder</text>
+            <text x="949" y="104" class="svg-small">trusted action only</text>
+
+            <rect x="238" y="252" width="180" height="92" rx="8" class="box-db"></rect>
+            <text x="281" y="285" class="svg-label">Revalidate</text>
+            <text x="260" y="309" class="svg-small">active product / price / stock</text>
+            <text x="286" y="329" class="svg-small">SQL locks</text>
+
+            <rect x="462" y="252" width="195" height="92" rx="8" class="box-db"></rect>
+            <text x="507" y="285" class="svg-label">Transaction</text>
+            <text x="487" y="309" class="svg-small">decrement stock + HD/DT</text>
+            <text x="490" y="329" class="svg-small">commit or rollback</text>
+
+            <rect x="701" y="252" width="180" height="92" rx="8" class="box-guard"></rect>
+            <text x="743" y="285" class="svg-label">Idempotency</text>
+            <text x="721" y="309" class="svg-small">threadId + draftId</text>
+            <text x="729" y="329" class="svg-small">prevent duplicate order</text>
+
+            <rect x="925" y="252" width="170" height="92" rx="8" class="box-ui"></rect>
+            <text x="966" y="285" class="svg-label">Order Result</text>
+            <text x="946" y="309" class="svg-small">orderNo + pending</text>
+            <text x="954" y="329" class="svg-small">payment not verified</text>
+
+            <path d="M194 89 H238" class="arrow-checkout"></path>
+            <path d="M418 89 H462" class="arrow-checkout"></path>
+            <path d="M657 89 H701" class="arrow-checkout"></path>
+            <path d="M881 89 H925" class="arrow-checkout"></path>
+            <path d="M1010 130 C1010 194 418 188 328 252" class="arrow-checkout"></path>
+            <path d="M418 298 H462" class="arrow-checkout"></path>
+            <path d="M657 298 H701" class="arrow-checkout"></path>
+            <path d="M881 298 H925" class="arrow-checkout"></path>
+          </svg>
+        </div>
+        <ol class="steps">
+          <li><code>prepareOrder</code> เลือก product จาก argument, selected product หรือ draft เดิม</li>
+          <li>Backend อ่านสินค้า ราคา และสต็อกล่าสุด พร้อมสร้าง <code>draftId</code></li>
+          <li>Agent เก็บชื่อ เบอร์ ที่อยู่ และ payment preference ทีละข้อมูล โดยถามเฉพาะช่องที่ยังขาด</li>
+          <li>เมื่อข้อมูลครบ draft เปลี่ยนเป็น <code>ready_for_confirmation</code> และ Bot สรุปก่อนสร้างจริง</li>
+          <li><code>confirmOrder</code> ใช้ได้เมื่อข้อความล่าสุดยืนยัน draft อย่างชัดเจนเท่านั้น</li>
+          <li><code>orderModel.js</code> ล็อก product, ตรวจราคา/สต็อกใหม่ และไม่รับราคาจาก AI หรือ Frontend</li>
+          <li>Transaction ตัดสต็อกและ insert <code>TCNTTfyOrdHD</code> กับ <code>TCNTTfyOrdDT</code></li>
+          <li><code>FTXohRefKey</code> ป้องกัน request ซ้ำด้วย idempotency key</li>
+          <li>Bot แจ้งเลข order เฉพาะเมื่อ transaction สำเร็จ และสถานะเริ่มต้นคือรอชำระเงิน</li>
+        </ol>
+
+        <h3>ตัวอย่างบทสนทนาปิดการขาย</h3>
+        <div class="conversation">
+          <div class="utterance user">
+            <strong>ลูกค้า</strong>
+            <span>เอา Tiffany Signature Diamond Necklace 1 ชิ้น</span>
+          </div>
+          <div class="utterance bot">
+            <strong>Bot</strong>
+            <span>ได้เลยค่ะ สำหรับเตรียมออเดอร์ ขอชื่อผู้รับสำหรับจัดส่งนะคะ <code>prepareOrder → missing customerName</code></span>
+          </div>
+          <div class="utterance user">
+            <strong>ลูกค้า</strong>
+            <span>นาย ดำ ขาวดี</span>
+          </div>
+          <div class="utterance bot">
+            <strong>Bot</strong>
+            <span>รับข้อมูลผู้รับแล้วค่ะ ขั้นต่อไปขอเบอร์โทรสำหรับติดต่อจัดส่งนะคะ <code>prepareOrder → missing customerPhone</code></span>
+          </div>
+          <div class="utterance user">
+            <strong>ลูกค้า</strong>
+            <span>0812345678</span>
+          </div>
+          <div class="utterance bot">
+            <strong>Bot</strong>
+            <span>เรียบร้อยค่ะ ขอที่อยู่สำหรับจัดส่งเป็นข้อมูลถัดไปนะคะ <code>prepareOrder → missing deliveryAddress</code></span>
+          </div>
+          <div class="utterance user">
+            <strong>ลูกค้า</strong>
+            <span>กรุงเทพฯ เขตบางกะปิ</span>
+          </div>
+          <div class="utterance bot">
+            <strong>Bot</strong>
+            <span>ข้อมูลจัดส่งครบแล้วค่ะ สะดวกชำระด้วยการโอน บัตรเครดิต หรือ QR คะ <code>prepareOrder → missing paymentMethod</code></span>
+          </div>
+          <div class="utterance user">
+            <strong>ลูกค้า</strong>
+            <span>โอน</span>
+          </div>
+          <div class="utterance bot">
+            <strong>Bot</strong>
+            <span>สรุปสินค้า 1 ชิ้น ราคาและยอดรวมจาก DB พร้อมข้อมูลจัดส่ง จากนั้นถาม “ยืนยันการสั่งซื้อหรือไม่” <code>confirmationRequired=true</code></span>
+          </div>
+          <div class="utterance user">
+            <strong>ลูกค้า</strong>
+            <span>ยืนยัน</span>
+          </div>
+          <div class="utterance bot">
+            <strong>Bot</strong>
+            <span>สร้างออเดอร์เรียบร้อยแล้วค่ะ เลขที่ TFY2026072400001 ตอนนี้รอการชำระเงินนะคะ <code>confirmOrder → transactionSucceeded=true</code></span>
+          </div>
+        </div>
+        <div class="warning">
+          ระบบปัจจุบันยังไม่มี Payment Gateway และยังตรวจหลักฐานการชำระเงินไม่ได้
+          การเลือก “โอน”, “บัตรเครดิต” หรือ “QR” เป็นเพียง payment preference
+          ห้าม Bot แจ้งว่าชำระเงินสำเร็จ
+        </div>
+      </section>
+
+      <section id="database">
+        <h2>9. Database และ Ada STD Tables</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Table</th>
+                <th>หน้าที่</th>
+                <th>ข้อมูลสำคัญ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>TCNMTfyPdt</code></td>
+                <td>Product Master</td>
+                <td>ชื่อ หมวด style occasion วัสดุ สี สต็อก ราคาขาย และสถานะ active</td>
+              </tr>
+              <tr>
+                <td><code>TCNTTfyChatHD</code></td>
+                <td>Chat Header</td>
+                <td>threadId, customer contact และ <code>FTTchStateJson</code></td>
+              </tr>
+              <tr>
+                <td><code>TCNTTfyChatDT</code></td>
+                <td>Chat Detail</td>
+                <td>ลำดับ, role, message และเวลาส่ง</td>
+              </tr>
+              <tr>
+                <td><code>TCNTTfyOrdHD</code></td>
+                <td>Order Header</td>
+                <td>order no, thread, customer, address, payment type/status, total และ idempotency reference</td>
+              </tr>
+              <tr>
+                <td><code>TCNTTfyOrdDT</code></td>
+                <td>Order Detail</td>
+                <td>product code/name, quantity, authoritative unit price และ net amount</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">
+          Schema แบบ idempotent อยู่ที่ <code>backend/src/models/schema.sql</code>
+          และ apply ด้วย <code>npm run db:schema</code>
+        </p>
+      </section>
+
+      <section id="answer">
+        <h2>10. Answer Composer และโทนสนทนา</h2>
+        <ol class="steps">
+          <li>Composer ได้รับข้อความล่าสุด, history, validated plan, state และ trusted tool result</li>
+          <li>ข้อมูลสินค้า ราคา สต็อก policy และ order status ต้องอ้างจาก trusted result เท่านั้น</li>
+          <li>หลายสินค้าต้องแสดงแบบมีหมายเลข ชื่อ และราคา โดยไม่อ้างว่า “ยอดนิยม” หากไม่มีข้อมูลรองรับ</li>
+          <li>คำตอบต้องสั้นแต่ไม่ห้วน ใช้ประโยคสมบูรณ์และเชื่อมกับข้อความก่อนหน้า</li>
+          <li>Checkout ต้องรับทราบข้อมูลล่าสุดแบบไม่ทวนข้อมูลส่วนตัว แล้วถามช่องที่ขาดเพียงหนึ่งอย่าง</li>
+          <li>เมื่อข้อความกำกวม Agent ถามกลับหนึ่งคำถามแทนการเดา</li>
+          <li>ถ้า tool result ว่าง ต้องบอกว่าไม่พบตรงเงื่อนไข และห้ามเปลี่ยนเงื่อนไขเองเงียบๆ</li>
+        </ol>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>สถานการณ์</th>
+                <th>คำตอบที่เหมาะสม</th>
+                <th>สิ่งที่ห้ามทำ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>พบสินค้า 3 รายการ</td>
+                <td>แสดง 1-3 พร้อมชื่อและราคาจาก tool result</td>
+                <td>แต่งรายการที่ 4 หรือเรียกว่า “ขายดี” โดยไม่มีข้อมูล</td>
+              </tr>
+              <tr>
+                <td>ลูกค้าเพิ่งส่งเบอร์โทร</td>
+                <td>รับทราบสั้นๆ แล้วถามที่อยู่ต่ออย่างเป็นธรรมชาติ</td>
+                <td>ทวนเบอร์โทรเต็ม หรือถามห้วนๆ ว่า “ขอที่อยู่ค่ะ”</td>
+              </tr>
+              <tr>
+                <td>ยืนยัน order สำเร็จ</td>
+                <td>แจ้งเลข order และบอกว่ารอชำระเงิน</td>
+                <td>บอกว่ารับเงินแล้วหากไม่มี payment result</td>
+              </tr>
+              <tr>
+                <td>ไม่พบสินค้าตรงเงื่อนไข</td>
+                <td>บอกว่าไม่พบและถามว่าต้องการปรับเงื่อนไขใด</td>
+                <td>ลบงบประมาณหรือเปลี่ยนวัสดุเองโดยไม่แจ้ง</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="security">
+        <h2>11. Scope, Security และ Guardrails</h2>
+        <div class="two-col">
+          <article class="panel">
+            <h3>In Scope</h3>
+            <p>
+              สินค้า Tiffany, ราคา, สต็อก, การค้นหา/แนะนำ, ของขวัญ,
+              delivery, payment preference, warranty, return และ order support
+            </p>
+          </article>
+          <article class="panel">
+            <h3>Out of Scope</h3>
+            <p>
+              ข่าว การเมือง สุขภาพ กฎหมาย การเงิน coding อาหาร
+              หรือคำขอทั่วไปที่ไม่เกี่ยวกับ Tiffany commerce
+            </p>
+          </article>
+        </div>
+        <h3>ตัวอย่างการตัดสินใจตาม Scope</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ข้อความ</th>
+                <th>Plan</th>
+                <th>พฤติกรรมระบบ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>“มีแหวนทองไม่เกิน 30,000 ไหม”</td>
+                <td><code>in_scope + searchProducts</code></td>
+                <td>ค้น DB ด้วย category/material/maxPrice แล้วตอบจากผลจริง</td>
+              </tr>
+              <tr>
+                <td>“ส่งเชียงใหม่ใช้เวลากี่วัน”</td>
+                <td><code>in_scope + getPolicy</code></td>
+                <td>ตอบจาก delivery policy ที่ Backend อนุญาต</td>
+              </tr>
+              <tr>
+                <td>“กินข้าวหรือยัง”</td>
+                <td><code>out_of_scope + none</code></td>
+                <td>ตอบรับสั้นๆ อย่างสุภาพและพากลับมาที่สินค้า Tiffany</td>
+              </tr>
+              <tr>
+                <td>“ช่วยเขียนโปรแกรมให้หน่อย”</td>
+                <td><code>out_of_scope + none</code></td>
+                <td>ปฏิเสธเฉพาะคำขอนั้นและไม่ให้เนื้อหา coding</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Control</th>
+                <th>การทำงาน</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Environment secrets</td>
+                <td>Gemini key และ SQL credential อยู่ใน <code>backend/.env</code> เท่านั้น</td>
+              </tr>
+              <tr>
+                <td>Tool allowlist</td>
+                <td>AI เลือกได้เฉพาะ tool ใน <code>semanticCatalog.js</code></td>
+              </tr>
+              <tr>
+                <td>Plan validation</td>
+                <td>ตรวจ scope, argument type, enum, length และ min/max ก่อน execute</td>
+              </tr>
+              <tr>
+                <td>Parameterized SQL</td>
+                <td>Models ใช้ <code>mssql.input()</code> และไม่ต่อ SQL จากข้อความลูกค้า</td>
+              </tr>
+              <tr>
+                <td>Transaction + locks</td>
+                <td>ยืนยันราคา/สต็อก ตัดสต็อก และสร้าง order แบบ atomic</td>
+              </tr>
+              <tr>
+                <td>Privacy-safe logging</td>
+                <td>ไม่ log เนื้อหาข้อความ ชื่อ เบอร์ อีเมล หรือที่อยู่แบบ plaintext</td>
+              </tr>
+              <tr>
+                <td>Fail closed</td>
+                <td>ถ้า Gemini ใช้ไม่ได้ ระบบไม่เดา intent หรือ query ข้อมูลแบบสุ่ม</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="runtime">
+        <h2>12. Runtime, API และ Testing</h2>
+        <div class="two-col">
+          <article class="panel">
+            <h3>Current Gemini Runtime</h3>
+            <code class="code-block">USE_MOCK_AI=false
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your-real-key
+GEMINI_MODEL=gemini-3.5-flash-lite</code>
+            <p class="muted">
+              Free Tier มี quota จำกัด ถ้าเกินจะได้รับ HTTP 429 และต้องรอ quota reset
+              หรือ retry ตามเวลาที่ provider แจ้ง
+            </p>
+          </article>
+          <article class="panel">
+            <h3>Commands</h3>
+            <code class="code-block">cd backend
+npm run db:schema
+npm test
+npm run verify:order
+npm run dev
+
+cd ../frontend
+npm run dev</code>
+          </article>
+        </div>
+
+        <h3>Chat API</h3>
+        <code class="code-block">POST /api/chat
+Content-Type: application/json
+
+{
+  "message": "ขอดูสร้อยทั้งหมด",
+  "threadId": "agent_existing-thread-id"
+}
+
+200 OK
+{
+  "threadId": "agent_existing-thread-id",
+  "answer": "..."
+}</code>
+
+        <h3>Direct Order API</h3>
+        <code class="code-block">POST /api/order
+Content-Type: application/json
+Idempotency-Key: checkout-001
+
+{
+  "CustomerName": "Test Customer",
+  "CustomerPhone": "0812345678",
+  "CustomerEmail": "test@example.com",
+  "DeliveryAddress": "Bangkok",
+  "PaymentMethod": "bank_transfer",
+  "ProductID": "TFY-NECK-001",
+  "Quantity": 1,
+  "ThreadID": "agent_existing-thread-id"
+}</code>
+        <div class="success">
+          Verification ปัจจุบัน: unit tests ครอบ plan validation, conversation state,
+          search navigation, Gemini error mapping และ order state ส่วน
+          <code>npm run verify:order</code> ทดสอบ prepare → confirm → SQL order →
+          idempotency → cleanup และคืนสต็อก
+        </div>
+        <div class="warning">
+          สถานะปัจจุบันคือ production-oriented local prototype ยังต้องเพิ่ม
+          authentication/authorization, rate limiting, payment gateway,
+          consent/PDPA policy, monitoring และ deployment hardening
+          ก่อนเปิดใช้งานกับลูกค้าจริง
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

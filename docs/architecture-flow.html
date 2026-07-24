@@ -1,0 +1,1137 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tiffany Chatbot Architecture Flow</title>
+    <style>
+      :root {
+        --tiffany: #81d8d0;
+        --ink: #143231;
+        --muted: #58716f;
+        --line: #d9e7e5;
+        --soft: #f3fbfa;
+        --panel: #ffffff;
+        --danger: #8e2c2c;
+        --code: #0d2b2a;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          linear-gradient(135deg, rgba(129, 216, 208, 0.18), transparent 36%),
+          #f8fbfa;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        line-height: 1.6;
+      }
+
+      main {
+        width: min(1120px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 32px 0 48px;
+      }
+
+      header {
+        padding: 28px 0 22px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .eyebrow {
+        margin: 0 0 6px;
+        color: #2e6f6b;
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        margin-bottom: 8px;
+        font-size: clamp(1.8rem, 4vw, 2.6rem);
+        line-height: 1.15;
+      }
+
+      h2 {
+        margin-bottom: 14px;
+        font-size: 1.25rem;
+      }
+
+      h3 {
+        margin-bottom: 8px;
+        font-size: 1rem;
+      }
+
+      section {
+        margin-top: 26px;
+      }
+
+      .lead {
+        max-width: 840px;
+        color: var(--muted);
+        font-size: 1rem;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .mini-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .panel,
+      .step,
+      .note {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.94);
+        box-shadow: 0 14px 40px rgba(20, 50, 49, 0.08);
+      }
+
+      .panel {
+        padding: 16px;
+      }
+
+      .panel strong {
+        display: block;
+        margin-bottom: 6px;
+      }
+
+      .panel p,
+      .step p,
+      .note p {
+        margin-bottom: 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      .flow {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .node {
+        position: relative;
+        min-height: 120px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+      }
+
+      .node::after {
+        content: ">";
+        position: absolute;
+        top: 50%;
+        right: -10px;
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        color: var(--ink);
+        background: var(--tiffany);
+        font-size: 0.72rem;
+        font-weight: 900;
+        line-height: 18px;
+        text-align: center;
+        transform: translateY(-50%);
+      }
+
+      .node:last-child::after {
+        display: none;
+      }
+
+      .node .label {
+        display: inline-flex;
+        margin-bottom: 8px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        color: #0d2b2a;
+        background: #e7f8f6;
+        font-size: 0.72rem;
+        font-weight: 800;
+      }
+
+      .node code,
+      code {
+        color: var(--code);
+        background: #e9f4f2;
+        border-radius: 5px;
+        padding: 2px 5px;
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 0.86em;
+      }
+
+      .sequence {
+        display: grid;
+        gap: 10px;
+        counter-reset: step;
+      }
+
+      .step {
+        display: grid;
+        grid-template-columns: 42px 1fr;
+        gap: 12px;
+        padding: 14px;
+      }
+
+      .step::before {
+        counter-increment: step;
+        content: counter(step);
+        display: grid;
+        width: 32px;
+        height: 32px;
+        place-items: center;
+        border-radius: 999px;
+        color: #0d2b2a;
+        background: var(--tiffany);
+        font-weight: 900;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 16px;
+      }
+
+      table {
+        width: 100%;
+        overflow: hidden;
+        border-collapse: collapse;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        font-size: 0.92rem;
+      }
+
+      th,
+      td {
+        padding: 12px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        color: #2e6f6b;
+        background: var(--soft);
+        font-size: 0.8rem;
+        text-transform: uppercase;
+      }
+
+      tr:last-child td {
+        border-bottom: 0;
+      }
+
+      ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+
+      li {
+        margin: 5px 0;
+      }
+
+      .note {
+        padding: 14px 16px;
+        border-color: rgba(129, 216, 208, 0.7);
+        background: #f5fdfc;
+      }
+
+      .code-block {
+        display: block;
+        margin: 10px 0 0;
+        padding: 12px;
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        color: #173b3a;
+        background: #f4fbfa;
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 0.84rem;
+        line-height: 1.5;
+        white-space: pre;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+        margin-right: 6px;
+        padding: 0 8px;
+        border: 1px solid rgba(10, 96, 92, 0.15);
+        border-radius: 999px;
+        color: #0d2b2a;
+        background: #e7f8f6;
+        font-size: 0.76rem;
+        font-weight: 800;
+      }
+
+      .warning {
+        border-color: rgba(142, 44, 44, 0.22);
+        background: #fff8f8;
+      }
+
+      .warning strong {
+        color: var(--danger);
+      }
+
+      .diagram-card {
+        overflow-x: auto;
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        box-shadow: 0 14px 40px rgba(20, 50, 49, 0.08);
+      }
+
+      .architecture-svg {
+        display: block;
+        min-width: 960px;
+        width: 100%;
+        height: auto;
+      }
+
+      .diagram-box {
+        fill: #ffffff;
+        stroke: #b9d7d4;
+        stroke-width: 1.5;
+      }
+
+      .diagram-box.primary {
+        fill: #e7f8f6;
+        stroke: #81d8d0;
+      }
+
+      .diagram-box.store {
+        fill: #f9fbfb;
+        stroke: #c8d9d7;
+      }
+
+      .diagram-title {
+        fill: var(--ink);
+        font-size: 15px;
+        font-weight: 800;
+      }
+
+      .diagram-subtitle {
+        fill: var(--muted);
+        font-size: 12px;
+      }
+
+      .diagram-label {
+        fill: #2e6f6b;
+        font-size: 11px;
+        font-weight: 800;
+      }
+
+      .diagram-line {
+        fill: none;
+        stroke: #2e6f6b;
+        stroke-width: 2;
+        marker-end: url("#arrow");
+      }
+
+      .diagram-line.return {
+        stroke: #8aa7a4;
+        stroke-dasharray: 6 5;
+      }
+
+      .diagram-line.order {
+        stroke: #0a605c;
+      }
+
+      @media (max-width: 900px) {
+        .grid,
+        .mini-grid,
+        .flow,
+        .two-col {
+          grid-template-columns: 1fr;
+        }
+
+        .node::after {
+          top: auto;
+          right: 50%;
+          bottom: -10px;
+          transform: translateX(50%) rotate(90deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Tiffany Chatbot Project</p>
+        <h1>โครงสร้างและ Flow การทำงานของระบบ</h1>
+        <p class="lead">
+          เอกสารนี้อธิบายว่า React frontend, Node.js/Express backend, SQL Server และ AI provider
+          คุยกันอย่างไรในโปรเจกต์ Tiffany Concierge Chatbot โดยใช้ข้อมูลสินค้า mock ในฐานข้อมูล
+          แต่ flow การทำงานเป็นแบบระบบจริง
+        </p>
+      </header>
+
+      <section>
+        <h2>ภาพรวมระบบ</h2>
+        <div class="grid">
+          <article class="panel">
+            <strong>Frontend</strong>
+            <p>React + Vite + TypeScript แสดงหน้าต่างแชท รับข้อความลูกค้า และเรียก API backend</p>
+          </article>
+          <article class="panel">
+            <strong>Backend API</strong>
+            <p>Node.js + Express เป็น API Gateway จัด route, validate request, log และจัดการ error</p>
+          </article>
+          <article class="panel">
+            <strong>Database</strong>
+            <p>SQL Server 2022 ฐานข้อมูล <code>AdaTiffany</code> เก็บสินค้า แชท และ order ตาม STD Ada</p>
+          </article>
+          <article class="panel">
+            <strong>AI Provider</strong>
+            <p>เลือกได้ระหว่าง Gemini จริง หรือ Mock Agent ผ่านค่า <code>USE_MOCK_AI</code></p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>สรุปสั้น ๆ ว่าระบบคุยกันอย่างไร</h2>
+        <div class="note">
+          <p>
+            เว็บไม่ได้คุยกับ Gemini หรือ SQL Server โดยตรง แต่คุยกับ backend เท่านั้น
+            จากนั้น backend จะเป็นคนตรวจ scope, ดึงข้อมูลสินค้า/นโยบายจากแหล่งข้อมูลที่ควบคุมได้,
+            ประกอบเป็น context แล้วจึงส่งให้ AI ตอบกลับมาเป็นข้อความสำหรับแสดงในหน้าแชท
+          </p>
+        </div>
+        <div class="mini-grid" style="margin-top: 14px">
+          <article class="panel">
+            <strong><span class="badge">Input</span>ข้อความลูกค้า</strong>
+            <p>มาจาก <code>ChatWindow.tsx</code> และถูกส่งเป็น JSON ไปที่ <code>POST /api/chat</code></p>
+          </article>
+          <article class="panel">
+            <strong><span class="badge">Context</span>ข้อมูลจาก Backend</strong>
+            <p>สินค้า active จาก <code>TCNMTfyPdt</code>, policy mock, conversation history และ guardrail</p>
+          </article>
+          <article class="panel">
+            <strong><span class="badge">Output</span>คำตอบของ Bot</strong>
+            <p>backend ส่งกลับเป็น <code>answer</code> พร้อม <code>threadId</code> เพื่อใช้ต่อบทสนทนาเดิม</p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Architecture Diagram</h2>
+        <div class="diagram-card">
+          <svg class="architecture-svg" viewBox="0 0 1040 560" role="img" aria-labelledby="diagramTitle diagramDesc">
+            <title id="diagramTitle">Tiffany chatbot architecture diagram</title>
+            <desc id="diagramDesc">
+              Diagram showing React frontend calling Express backend, backend reading SQL Server data,
+              then routing to Mock Agent or Gemini API and returning answer to frontend.
+            </desc>
+
+            <defs>
+              <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L0,6 L9,3 z" fill="#2e6f6b"></path>
+              </marker>
+            </defs>
+
+            <rect x="28" y="60" width="170" height="96" rx="8" class="diagram-box primary"></rect>
+            <text x="50" y="92" class="diagram-title">React Frontend</text>
+            <text x="50" y="116" class="diagram-subtitle">ChatWindow.tsx</text>
+            <text x="50" y="136" class="diagram-subtitle">chatService.ts</text>
+
+            <rect x="290" y="60" width="190" height="96" rx="8" class="diagram-box primary"></rect>
+            <text x="314" y="92" class="diagram-title">Express API</text>
+            <text x="314" y="116" class="diagram-subtitle">POST /api/chat</text>
+            <text x="314" y="136" class="diagram-subtitle">chatController.js</text>
+
+            <rect x="570" y="60" width="190" height="96" rx="8" class="diagram-box"></rect>
+            <text x="594" y="92" class="diagram-title">Assistant Router</text>
+            <text x="594" y="116" class="diagram-subtitle">scopeGuard.js</text>
+            <text x="594" y="136" class="diagram-subtitle">choose mock/gemini</text>
+
+            <rect x="850" y="42" width="160" height="84" rx="8" class="diagram-box store"></rect>
+            <text x="875" y="74" class="diagram-title">Gemini API</text>
+            <text x="875" y="98" class="diagram-subtitle">real AI provider</text>
+
+            <rect x="850" y="160" width="160" height="84" rx="8" class="diagram-box store"></rect>
+            <text x="874" y="192" class="diagram-title">Mock Agent</text>
+            <text x="874" y="216" class="diagram-subtitle">free local mode</text>
+
+            <rect x="570" y="300" width="190" height="112" rx="8" class="diagram-box store"></rect>
+            <text x="594" y="332" class="diagram-title">SQL Server 2022</text>
+            <text x="594" y="356" class="diagram-subtitle">AdaTiffany</text>
+            <text x="594" y="376" class="diagram-subtitle">TCNMTfyPdt</text>
+            <text x="594" y="396" class="diagram-subtitle">Order / Chat tables</text>
+
+            <rect x="290" y="314" width="190" height="84" rx="8" class="diagram-box"></rect>
+            <text x="314" y="346" class="diagram-title">Models Layer</text>
+            <text x="314" y="370" class="diagram-subtitle">productModel.js</text>
+            <text x="314" y="390" class="diagram-subtitle">orderModel.js</text>
+
+            <rect x="28" y="314" width="170" height="84" rx="8" class="diagram-box"></rect>
+            <text x="50" y="346" class="diagram-title">Order UI / Bot</text>
+            <text x="50" y="370" class="diagram-subtitle">close sale</text>
+            <text x="50" y="390" class="diagram-subtitle">POST /api/order</text>
+
+            <path d="M198 108 H290" class="diagram-line"></path>
+            <text x="218" y="96" class="diagram-label">message + threadId</text>
+
+            <path d="M480 108 H570" class="diagram-line"></path>
+            <text x="499" y="96" class="diagram-label">validated request</text>
+
+            <path d="M665 156 V300" class="diagram-line"></path>
+            <text x="681" y="236" class="diagram-label">execute selected DB tool</text>
+
+            <path d="M760 104 C805 104 812 84 850 84" class="diagram-line"></path>
+            <text x="772" y="76" class="diagram-label">USE_MOCK_AI=false</text>
+
+            <path d="M760 126 C805 126 812 202 850 202" class="diagram-line"></path>
+            <text x="772" y="190" class="diagram-label">USE_MOCK_AI=true</text>
+
+            <path d="M850 110 C802 136 794 156 760 148" class="diagram-line return"></path>
+            <text x="792" y="150" class="diagram-label">answer</text>
+
+            <path d="M850 216 C800 232 792 168 760 146" class="diagram-line return"></path>
+
+            <path d="M570 132 C500 190 500 300 480 342" class="diagram-line return"></path>
+            <text x="500" y="244" class="diagram-label">filtered tool result</text>
+
+            <path d="M570 356 H480" class="diagram-line return"></path>
+
+            <path d="M570 110 C430 214 335 214 198 132" class="diagram-line return"></path>
+            <text x="330" y="214" class="diagram-label">response { threadId, answer }</text>
+
+            <path d="M198 356 H290" class="diagram-line order"></path>
+            <text x="212" y="344" class="diagram-label">order payload</text>
+
+            <path d="M480 356 H570" class="diagram-line order"></path>
+            <text x="498" y="344" class="diagram-label">insert order</text>
+
+            <path d="M570 392 C420 484 270 452 198 388" class="diagram-line return"></path>
+            <text x="328" y="470" class="diagram-label">order result</text>
+          </svg>
+        </div>
+      </section>
+
+      <section>
+        <h2>Chat Flow หลัก</h2>
+        <div class="flow" aria-label="Chat architecture flow">
+          <article class="node">
+            <span class="label">1. UI</span>
+            <h3>ChatWindow.tsx</h3>
+            <p>ลูกค้าพิมพ์ข้อความ กดส่ง และเก็บ <code>threadId</code> สำหรับจำบริบท</p>
+          </article>
+          <article class="node">
+            <span class="label">2. Client API</span>
+            <h3>chatService.ts</h3>
+            <p>ส่ง <code>POST /api/chat</code> ไป backend พร้อม <code>message</code> และ <code>threadId</code></p>
+          </article>
+          <article class="node">
+            <span class="label">3. Express</span>
+            <h3>chatController.js</h3>
+            <p>validate ข้อความ แล้วส่งต่อเข้า service หลักของ assistant</p>
+          </article>
+          <article class="node">
+            <span class="label">4. Service</span>
+            <h3>Assistant Router</h3>
+            <p>ตรวจ scope, วิเคราะห์ intent/filter, เลือก tool แล้วให้ backend query SQL Server เฉพาะข้อมูลที่เกี่ยวข้อง</p>
+          </article>
+          <article class="node">
+            <span class="label">5. Response</span>
+            <h3>Bot Answer</h3>
+            <p>ส่งคำตอบกลับ frontend พร้อม <code>threadId</code> เพื่อใช้กับข้อความถัดไป</p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>ลำดับการทำงานเมื่อส่งข้อความ</h2>
+        <div class="sequence">
+          <article class="step">
+            <div>
+              <h3>ลูกค้าส่งข้อความจากหน้าเว็บ</h3>
+              <p><code>ChatWindow.tsx</code> เพิ่ม message ฝั่ง user เข้า state แล้วเรียก <code>sendChatMessage()</code></p>
+            </div>
+          </article>
+          <article class="step">
+            <div>
+              <h3>Frontend เรียก Backend</h3>
+              <p><code>chatService.ts</code> ยิง <code>POST http://localhost:5000/api/chat</code> พร้อม body JSON</p>
+            </div>
+          </article>
+          <article class="step">
+            <div>
+              <h3>Backend ตรวจ request</h3>
+              <p><code>chatController.js</code> ใช้ validator ตรวจว่า <code>message</code> ไม่ว่าง แล้ว log request</p>
+            </div>
+          </article>
+          <article class="step">
+            <div>
+              <h3>ระบบกันคำถามนอก scope</h3>
+              <p><code>scopeGuard.js</code> กันคำถามที่ไม่เกี่ยวกับสินค้า Tiffany, บริการ, การชำระเงิน หรือ order</p>
+            </div>
+          </article>
+          <article class="step">
+            <div>
+              <h3>ดึงข้อมูลสินค้า</h3>
+              <p><code>productModel.js</code> query ตาราง <code>TCNMTfyPdt</code> เพื่อดึงสินค้าที่ active จาก SQL Server</p>
+            </div>
+          </article>
+          <article class="step">
+            <div>
+              <h3>เลือก AI Mode</h3>
+              <p>
+                ถ้า <code>USE_MOCK_AI=true</code> จะใช้ <code>mockAssistantService.js</code>.
+                ถ้า <code>USE_MOCK_AI=false</code> และ <code>AI_PROVIDER=gemini</code> จะใช้ <code>geminiService.js</code>.
+              </p>
+            </div>
+          </article>
+          <article class="step">
+            <div>
+              <h3>ส่งคำตอบกลับ</h3>
+              <p>Backend response กลับเป็น <code>{ threadId, answer }</code> แล้ว frontend แสดงเป็น bubble ของ bot</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>API Contract ของ Chat</h2>
+        <div class="two-col">
+          <article class="panel">
+            <strong>Request จาก Frontend ไป Backend</strong>
+            <p>Frontend ส่งข้อความปัจจุบันและ <code>threadId</code> เดิม ถ้าเป็นแชทแรกให้ส่ง <code>null</code></p>
+            <code class="code-block">POST /api/chat
+Content-Type: application/json
+
+{
+  "message": "แนะนำของขวัญให้แฟน งบ 20000",
+  "threadId": null
+}</code>
+          </article>
+          <article class="panel">
+            <strong>Response จาก Backend กลับ Frontend</strong>
+            <p><code>threadId</code> ต้องเก็บไว้ใน React state แล้วส่งไปกับข้อความถัดไป เพื่อให้ระบบจำบริบทได้</p>
+            <code class="code-block">HTTP 200
+
+{
+  "threadId": "gemini_xxx หรือ mock_xxx",
+  "answer": "ฉันแนะนำ Tiffany Heart Pendant..."
+}</code>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>ข้อมูลที่ Backend เตรียมก่อนส่งให้ AI</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ข้อมูล</th>
+              <th>มาจากไหน</th>
+              <th>ส่งให้ AI เพื่ออะไร</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Semantic catalog + runtime taxonomy</td>
+              <td><code>semanticCatalog.js</code> และ <code>semanticContext.js</code> อ่านค่าหมวด/สไตล์/โอกาสจาก SQL Server แบบ cache</td>
+              <td>ให้ AI เข้าใจว่ามีข้อมูลธุรกิจและ tool อะไรให้เลือก โดยไม่ส่งสินค้าทั้ง catalog</td>
+            </tr>
+            <tr>
+              <td>System instruction</td>
+              <td><code>intentAnalyzer.js</code> และ <code>answerComposer.js</code></td>
+              <td>กำหนดบทบาทให้เป็น Tiffany Concierge, ห้ามตอบนอก scope, ห้ามแต่งราคา/โปรโมชันเอง</td>
+            </tr>
+            <tr>
+              <td>Tool result</td>
+              <td><code>toolExecutor.js</code> เรียก <code>productTools.js</code> หรือ <code>policyTools.js</code></td>
+              <td>ส่งให้ AI เฉพาะสินค้าหรือ policy ที่ตรงกับ intent/filter ไม่ส่งทั้งตารางสินค้า</td>
+            </tr>
+            <tr>
+              <td>Policy context</td>
+              <td>mock policy ใน service</td>
+              <td>ใช้ตอบเรื่องจัดส่ง ชำระเงิน รับประกัน และคืนสินค้า โดยไม่ต้องเดาข้อมูลเอง</td>
+            </tr>
+            <tr>
+              <td>Conversation history</td>
+              <td>memory ใน backend แยกตาม <code>threadId</code></td>
+              <td>ให้ AI จำบริบท เช่น สินค้าที่ลูกค้าสนใจ งบประมาณ หรือคำถามก่อนหน้า</td>
+            </tr>
+            <tr>
+              <td>Customer message</td>
+              <td>ข้อความล่าสุดจาก frontend</td>
+              <td>เป็นคำถามหรือ intent ล่าสุดที่ AI ต้องตอบ</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="two-col">
+        <div>
+          <h2>Layer Backend</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Layer</th>
+                <th>ไฟล์สำคัญ</th>
+                <th>หน้าที่</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Config</td>
+                <td><code>env.js</code>, <code>db.js</code>, <code>gemini.js</code></td>
+                <td>โหลดค่าจาก <code>.env</code>, ต่อ SQL Server, สร้าง Gemini client</td>
+              </tr>
+              <tr>
+                <td>Routes</td>
+                <td><code>chatRoutes.js</code>, <code>orderRoutes.js</code></td>
+                <td>กำหนด endpoint เช่น <code>/api/chat</code> และ <code>/api/order</code></td>
+              </tr>
+              <tr>
+                <td>Controllers</td>
+                <td><code>chatController.js</code>, <code>orderController.js</code></td>
+                <td>รับ request, validate, เรียก service/model และส่ง response</td>
+              </tr>
+              <tr>
+                <td>Agent</td>
+                <td><code>agentOrchestrator.js</code>, <code>intentAnalyzer.js</code>, <code>semanticCatalog.js</code>, <code>planValidator.js</code>, <code>answerComposer.js</code></td>
+                <td>ควบคุม memory, ให้ AI วางแผนจาก semantic schema, validate tool plan และเรียบเรียงคำตอบ</td>
+              </tr>
+              <tr>
+                <td>Models</td>
+                <td><code>productModel.js</code>, <code>orderModel.js</code></td>
+                <td>ติดต่อ SQL Server และ map ข้อมูลตามตาราง STD Ada</td>
+              </tr>
+              <tr>
+                <td>Utils</td>
+                <td><code>logger.js</code>, <code>scopeGuard.js</code>, <code>errorHandler.js</code></td>
+                <td>log, guardrail, validator และจัดการ error กลาง</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <h2>Feature Frontend</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>ไฟล์</th>
+                <th>หน้าที่</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>ChatWindow.tsx</code></td>
+                <td>state หลักของห้องแชท, input, loading, error, threadId</td>
+              </tr>
+              <tr>
+                <td><code>MessageList.tsx</code></td>
+                <td>render history และ auto/scroll-to-bottom</td>
+              </tr>
+              <tr>
+                <td><code>chatService.ts</code></td>
+                <td>เรียก backend API และ log request/response ใน browser console</td>
+              </tr>
+              <tr>
+                <td><code>chatTypes.ts</code></td>
+                <td>กำหนด type ของ message และ response</td>
+              </tr>
+              <tr>
+                <td><code>index.css</code></td>
+                <td>layout และ styling แบบ luxury/minimal</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2>Database ที่ใช้</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Table</th>
+              <th>ใช้ทำอะไร</th>
+              <th>ตัวอย่าง field สำคัญ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>TCNMTfyPdt</code></td>
+              <td>สินค้า Tiffany mock สำหรับให้ bot ตอบและแนะนำ</td>
+              <td><code>FTPdtCode</code>, <code>FTPdtName</code>, <code>FTPdtCate</code>, <code>FTPdtStyle</code>, <code>FTPdtOccasion</code>, <code>FNPdtStkQty</code>, <code>FCPdtSalePrice</code></td>
+            </tr>
+            <tr>
+              <td><code>TCNTTfyChatHD</code></td>
+              <td>หัวเอกสาร session/chat และ structured conversation state</td>
+              <td><code>FTTchThreadID</code>, <code>FTCstName</code>, <code>FTTchStateJson</code></td>
+            </tr>
+            <tr>
+              <td><code>TCNTTfyChatDT</code></td>
+              <td>รายละเอียดข้อความในแชท</td>
+              <td><code>FTTchThreadID</code>, <code>FTTcdRole</code>, <code>FTTcdMessage</code></td>
+            </tr>
+            <tr>
+              <td><code>TCNTTfyOrdHD</code></td>
+              <td>หัว order เมื่อปิดการขาย</td>
+              <td><code>FTXohDocNo</code>, <code>FTCstName</code>, <code>FCXohGrand</code></td>
+            </tr>
+            <tr>
+              <td><code>TCNTTfyOrdDT</code></td>
+              <td>รายการสินค้าใน order</td>
+              <td><code>FTXohDocNo</code>, <code>FTPdtCode</code>, <code>FCXodNet</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>AI Mode และ ENV</h2>
+        <div class="grid">
+          <article class="panel">
+            <strong>Mock Mode</strong>
+            <p>ใช้ทดสอบฟรี ไม่เรียก API ภายนอก ตั้งค่า <code>USE_MOCK_AI=true</code></p>
+          </article>
+          <article class="panel">
+            <strong>Gemini Mode</strong>
+            <p>ใช้ AI จริงของ Google ตั้งค่า <code>USE_MOCK_AI=false</code> และ <code>AI_PROVIDER=gemini</code></p>
+          </article>
+          <article class="panel">
+            <strong>Knowledge Source</strong>
+            <p>ข้อมูลหลักมาจาก SQL Server table <code>TCNMTfyPdt</code> ไม่ต้องอัปโหลดไฟล์เพิ่มสำหรับ prototype นี้</p>
+          </article>
+          <article class="panel">
+            <strong>Secrets</strong>
+            <p>เก็บ key/password ใน <code>backend/.env</code> เท่านั้น และ ignore ไม่เอาขึ้น repo</p>
+          </article>
+        </div>
+        <div class="two-col" style="margin-top: 14px">
+          <article class="panel">
+            <strong>ตัวอย่าง ENV สำหรับทดสอบฟรีด้วย Mock</strong>
+            <p>เหมาะกับ demo flow โดยไม่เรียก API ภายนอก และไม่เกิดค่าใช้จ่ายจาก AI provider</p>
+            <code class="code-block">USE_MOCK_AI=true
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-3.5-flash-lite</code>
+          </article>
+          <article class="panel">
+            <strong>ตัวอย่าง ENV สำหรับเรียก Gemini จริง</strong>
+            <p>backend ให้ Gemini วิเคราะห์ intent ก่อน แล้ว backend execute tool/query SQL Server เฉพาะข้อมูลที่จำเป็น จากนั้นส่งผลลัพธ์ที่คัดแล้วให้ Gemini compose คำตอบ</p>
+            <code class="code-block">USE_MOCK_AI=false
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your-real-gemini-api-key
+GEMINI_MODEL=gemini-3.5-flash-lite</code>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Production-Local Agent Flow ล่าสุด</h2>
+        <div class="panel">
+          <p>
+            โหมด production-local ใช้ flow จริง แต่ข้อมูลสินค้าเป็น mock ใน SQL Server และ AI ใช้ Gemini Free tier ตาม quota ของบัญชี Google
+            โดยระบบไม่ส่งสินค้าทั้งหมดให้ AI แล้ว
+          </p>
+          <code class="code-block">1. React ส่ง message + threadId ไป POST /api/chat
+2. Backend controller รับ request และส่งเข้า Agent Orchestrator
+3. Backend โหลด semantic taxonomy จาก SQL Server แบบ cache โดยไม่โหลดสินค้าทั้งหมด
+4. Gemini Planner วิเคราะห์ข้อความ + history + semantic catalog แล้วเลือก scope, intent, tool และ filters; ถ้าไม่ต้องใช้ DB จะคืน directAnswer ใน call เดียว
+5. Plan Validator ตรวจ allowlist, ชนิดข้อมูล และขีดจำกัด โดยไม่ตีความบทสนทนาด้วย keyword
+6. Backend execute tool ด้วย SQL query แบบ parameterized
+7. SQL Server คืนเฉพาะข้อมูลที่ตรงเงื่อนไข ไม่ใช่สินค้าทั้ง database
+8. Answer Composer ให้ Gemini สร้างคำตอบจาก history และ tool result ที่เชื่อถือได้
+9. Backend บันทึกประวัติลง TCNTTfyChatHD / TCNTTfyChatDT
+10. React แสดงคำตอบและเก็บ threadId สำหรับข้อความถัดไป</code>
+        </div>
+        <div class="grid">
+          <article class="panel">
+            <strong>Product Catalog</strong>
+            <p>ใช้ <code>TCNMTfyPdt</code> พร้อม field เพิ่ม <code>FTPdtCate</code>, <code>FTPdtStyle</code>, <code>FTPdtOccasion</code>, <code>FNPdtStkQty</code> เพื่อจำลอง catalog ใช้งานจริง</p>
+          </article>
+          <article class="panel">
+            <strong>AI Boundary</strong>
+            <p>AI เป็นคนตัดสินใจว่าจะใช้ tool/filter อะไร แต่ backend เป็นคน query DB เอง และไม่ให้ AI เขียน SQL ตรง</p>
+          </article>
+          <article class="panel">
+            <strong>Cost Control</strong>
+            <p>ยังใช้ Gemini Free tier ได้ตาม quota ถ้า API ติดต่อไม่ได้ backend จะ fail closed และไม่ใช้ keyword fallback เดาความต้องการแทน AI</p>
+          </article>
+          <article class="panel">
+            <strong>Scope Control</strong>
+            <p>ตอบเฉพาะสินค้า Tiffany, ราคา, การแนะนำ, delivery, payment, warranty, return และ order support เท่านั้น</p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Prompt ที่ส่งให้ Gemini โดยสรุป</h2>
+        <div class="panel">
+          <p>
+            ในโหมด Gemini ระบบไม่ได้ส่งแค่ข้อความลูกค้าไปตรง ๆ แต่ประกอบ prompt จากหลายส่วน
+            เพื่อให้ AI ตอบเหมือนพนักงานขายที่มีข้อมูลสินค้าและนโยบายจาก backend แล้ว
+          </p>
+          <code class="code-block">System instruction
+- You are Tiffany Concierge
+- Answer only Tiffany product/service/order questions
+- Use only provided product and policy context
+- Do not invent price, stock, promotion, warranty, return, delivery details
+
+Tool result from Backend
+- Only selected products/policy from SQL Server or policy tools
+- Example: top 5 products under a budget
+
+Policy context
+- Delivery, payment, warranty, return
+
+Conversation so far
+- user/assistant history by threadId
+
+Customer message
+- latest message from React</code>
+        </div>
+      </section>
+
+      <section>
+        <h2>Logging และ Debug Flow</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Log scope</th>
+              <th>เห็นที่ไหน</th>
+              <th>ความหมาย</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>[ChatWindow]</code></td>
+              <td>Browser DevTools Console</td>
+              <td>ผู้ใช้กดส่งข้อความ, state ปัจจุบัน, จำนวนข้อความ, threadId</td>
+            </tr>
+            <tr>
+              <td><code>[chatService]</code></td>
+              <td>Browser DevTools Console</td>
+              <td>request ไป backend, status code, response time, error message</td>
+            </tr>
+            <tr>
+              <td><code>[chat.controller]</code></td>
+              <td>Terminal backend</td>
+              <td>backend รับข้อความแล้ว และส่งคำตอบกลับเรียบร้อยหรือเกิด error</td>
+            </tr>
+            <tr>
+              <td><code>[assistant.router]</code></td>
+              <td>Terminal backend</td>
+              <td>ระบบเลือก provider เป็น <code>mock</code> หรือ <code>gemini</code> และตรวจ scope</td>
+            </tr>
+            <tr>
+              <td><code>[product.model]</code></td>
+              <td>Terminal backend</td>
+              <td>query สินค้าจาก SQL Server ตาม filter ได้กี่รายการ และใช้เวลากี่ ms</td>
+            </tr>
+            <tr>
+              <td><code>[gemini.service]</code></td>
+              <td>Terminal backend</td>
+              <td>เริ่มเรียก Gemini, ได้ response แล้ว, หรือถูก reject API key</td>
+            </tr>
+            <tr>
+              <td><code>[error.handler]</code></td>
+              <td>Terminal backend</td>
+              <td>error สุดท้ายที่ backend ส่งกลับ frontend เช่น 401, 500, 504</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>ตัวอย่างการอ่าน Log</h2>
+        <div class="two-col">
+          <article class="panel">
+            <strong>กรณีสำเร็จ</strong>
+            <p>ถ้า Gemini ใช้ได้ ควรเห็นว่าโหลดสินค้าแล้วได้รับคำตอบจาก Gemini</p>
+            <code class="code-block">[chat.controller] incoming chat request
+[assistant.router] routing chat request {"provider":"gemini"}
+[product.model] active products loaded from SQL Server {"count":12}
+[gemini.service] calling Gemini API
+[gemini.service] Gemini response received
+[http] POST /api/chat {"status":200}</code>
+          </article>
+          <article class="panel">
+            <strong>กรณี API key ผิด</strong>
+            <p>ถ้า key ผิด ระบบยังดึง DB ได้ แต่หยุดตอนเรียก Gemini และตอบ 401 กลับ frontend</p>
+            <code class="code-block">[product.model] active products loaded from SQL Server {"count":12}
+[gemini.service] calling Gemini API
+[gemini.service] Gemini rejected API key
+[error.handler] request ended with error {"statusCode":401}
+[http] POST /api/chat {"status":401}</code>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Order Flow</h2>
+        <div class="sequence">
+          <article class="step">
+            <div>
+              <h3>Bot ช่วยสรุปรายการ</h3>
+              <p>เมื่อผู้ใช้บอกว่าจะซื้อ bot จะสรุปสินค้า ราคา และขอข้อมูลลูกค้า</p>
+            </div>
+          </article>
+          <article class="step">
+            <div>
+              <h3>Frontend หรือ bot ส่งข้อมูล order</h3>
+              <p>เรียก <code>POST /api/order</code> พร้อมข้อมูลลูกค้า ที่อยู่ วิธีชำระเงิน รหัสสินค้า จำนวน และ <code>Idempotency-Key</code> โดยราคาอ่านจาก SQL Server เท่านั้น</p>
+            </div>
+          </article>
+          <article class="step">
+            <div>
+              <h3>Backend insert ลง SQL Server</h3>
+              <p><code>orderModel.js</code> สร้างเอกสารใน <code>TCNTTfyOrdHD</code> และ <code>TCNTTfyOrdDT</code></p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>API Contract ของ Order</h2>
+        <div class="two-col">
+          <article class="panel">
+            <strong>Request สำหรับปิดการขาย</strong>
+            <p>ใช้เมื่อ frontend หรือ bot ส่งข้อมูลการสั่งซื้อหลังลูกค้ายืนยันสินค้าแล้ว</p>
+            <code class="code-block">POST /api/order
+Content-Type: application/json
+
+{
+  "CustomerName": "Ada Customer",
+  "CustomerPhone": "0812345678",
+  "DeliveryAddress": "Bangkok",
+  "PaymentMethod": "bank_transfer",
+  "ProductID": "TFY-NECK-001",
+  "Quantity": 1,
+  "IdempotencyKey": "checkout-gemini-xxx-001",
+  "ThreadID": "gemini_xxx"
+}</code>
+          </article>
+          <article class="panel">
+            <strong>Response หลังบันทึก Order</strong>
+            <p>backend สร้างเลขเอกสารและบันทึกลง <code>TCNTTfyOrdHD</code> / <code>TCNTTfyOrdDT</code></p>
+            <code class="code-block">HTTP 201
+
+{
+  "message": "Order created successfully",
+  "order": {
+    "orderNo": "TFY2026072200001",
+    "productCode": "TFY-NECK-001",
+    "quantity": 1,
+    "unitPrice": 18500,
+    "totalPrice": 18500,
+    "paymentStatus": "pending"
+  }
+}</code>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Security และ Guardrail</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>หัวข้อ</th>
+              <th>ทำไว้ตรงไหน</th>
+              <th>เหตุผล</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>ซ่อน API key และ DB password</td>
+              <td><code>backend/.env</code> และ <code>.gitignore</code></td>
+              <td>ไม่ให้ secret หลุดขึ้น Git repo ใช้ <code>.env.example</code> เป็น template เท่านั้น</td>
+            </tr>
+            <tr>
+              <td>จำกัด CORS</td>
+              <td><code>app.js</code> อ่านค่า <code>CLIENT_ORIGIN</code></td>
+              <td>ให้ backend รับ request จาก frontend origin ที่กำหนดไว้</td>
+            </tr>
+            <tr>
+              <td>Validate input</td>
+              <td><code>validators.js</code></td>
+              <td>กัน request ที่ไม่มีข้อความ หรือ order ที่ข้อมูลไม่ครบ</td>
+            </tr>
+            <tr>
+              <td>SQL parameterized query</td>
+              <td><code>orderModel.js</code></td>
+              <td>ใช้ <code>.input()</code> ของ mssql เพื่อลดความเสี่ยง SQL injection</td>
+            </tr>
+            <tr>
+              <td>Out-of-scope guard</td>
+              <td><code>scopeGuard.js</code></td>
+              <td>กัน AI ตอบเรื่องที่ไม่เกี่ยวกับ Tiffany product/service/order</td>
+            </tr>
+            <tr>
+              <td>ไม่ log secret</td>
+              <td><code>logger.js</code> และ service logs</td>
+              <td>log เฉพาะ preview ของข้อความ/คำตอบ ไม่ log API key หรือ password</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>ข้อจำกัดของ Prototype ปัจจุบัน</h2>
+        <div class="grid">
+          <article class="panel">
+            <strong>Chat history ยังอยู่ใน memory</strong>
+            <p>Gemini/mock เก็บ history ตาม <code>threadId</code> ใน memory ของ Node process ถ้า restart backend history จะหาย</p>
+          </article>
+          <article class="panel">
+            <strong>ข้อมูลสินค้าเป็น mock</strong>
+            <p>แม้ดึงจาก SQL Server จริง แต่ข้อมูลใน <code>AdaTiffany</code> ยังเป็นชุด mock สำหรับทดสอบ requirement</p>
+          </article>
+          <article class="panel">
+            <strong>ช่องทางอื่นยังไม่เชื่อม</strong>
+            <p>LINE OA, WeChat, Messenger, WhatsApp ยังไม่ทำใน prototype นี้ แต่สามารถต่อเข้า backend endpoint เดียวกันได้</p>
+          </article>
+          <article class="panel">
+            <strong>Order ยังเป็น basic flow</strong>
+            <p>ยังไม่มี payment gateway, stock reservation, shipment tracking หรือ human handoff จริง</p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <div class="note warning">
+          <strong>ข้อควรระวังตอนขึ้น repo</strong>
+          <p>
+            Commit ได้เฉพาะ <code>.env.example</code> เท่านั้น ห้าม commit <code>backend/.env</code> หรือ
+            <code>frontend/.env</code> เพราะมี API key, SQL user และ password จริง
+          </p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

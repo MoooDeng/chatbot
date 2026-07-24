@@ -6,7 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "nodemon server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "db:schema": "node scripts/run-schema.js",
+    "verify:order": "node scripts/verify-order-flow.js",
+    "test": "node --test tests"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",

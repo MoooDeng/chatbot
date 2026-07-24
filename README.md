@@ -61,9 +61,18 @@ npm run dev
 
 The backend exposes:
 
-- `POST /api/chat`: sends a customer message to an OpenAI Assistant thread and returns `{ threadId, answer }`.
-- `POST /api/order`: inserts closed-sale data into Ada STD tables `TCNTTfyOrdHD` and `TCNTTfyOrdDT`.
+- `POST /api/chat`: runs the configured Gemini agent and returns `{ threadId, answer }`. The agent can prepare and explicitly confirm an order through trusted backend tools.
+- `POST /api/order`: creates an order directly from a product code and customer checkout data. Product name, price, and stock are always loaded from SQL Server.
 - `GET /health`: simple health check.
+
+Apply the idempotent database schema and verify the transactional order flow:
+
+```bash
+npm run db:schema
+npm run verify:order
+```
+
+Direct order requests must include an `Idempotency-Key` header (or `IdempotencyKey` body field), customer name, phone, delivery address, payment method, product code, and quantity. Never send a product price from a client.
 
 ## OpenAI Assistant RAG Setup
 
@@ -103,6 +112,8 @@ The TypeScript chat UI keeps `threadId` in React state and sends it with every n
 - Do not commit `.env` files.
 - Keep OpenAI API keys and SQL credentials only on the backend.
 - SQL writes use parameterized queries through `mssql`.
+- Order confirmation revalidates product price and stock, decrements stock in a SQL transaction, and is idempotent.
+- New orders have pending payment status. The chatbot does not verify payment.
 - CORS is restricted by `CLIENT_ORIGIN`.
 
 ## Ada STD Tables

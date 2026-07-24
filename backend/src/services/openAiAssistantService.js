@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
+import { chatWithAgent } from '../agent/agentOrchestrator.js';
 import { chatWithMockAssistant } from './mockAssistantService.js';
-import { chatWithGemini } from './geminiService.js';
 import { HttpError } from '../utils/HttpError.js';
 import { getOutOfScopeReply } from '../utils/scopeGuard.js';
 import { logInfo, logWarn } from '../utils/logger.js';
@@ -33,7 +33,7 @@ export async function chatWithAssistant({ message, threadId }) {
   }
 
   if (env.aiProvider === 'gemini') {
-    return chatWithGemini({ message, threadId });
+    return chatWithAgent({ message, threadId });
   }
 
   const activeThreadId = threadId ?? (await createThreadId());
@@ -48,7 +48,7 @@ export async function chatWithAssistant({ message, threadId }) {
     assistant_id: env.openAiAssistantId
   });
 
-  const completedRun = await waitForRunCompletion(activeThreadId, run.id);
+  const completedRun = await waitForRunCompletion(openai, activeThreadId, run.id);
 
   if (completedRun.status !== 'completed') {
     throw new HttpError(502, `Assistant run ended with status: ${completedRun.status}`);
@@ -73,7 +73,7 @@ async function createThreadId() {
   return thread.id;
 }
 
-async function waitForRunCompletion(threadId, runId) {
+async function waitForRunCompletion(openai, threadId, runId) {
   const startedAt = Date.now();
 
   while (Date.now() - startedAt < RUN_TIMEOUT_MS) {

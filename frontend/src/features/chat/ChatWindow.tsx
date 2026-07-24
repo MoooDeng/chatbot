@@ -97,14 +97,6 @@ export function ChatWindow() {
       console.error('chat failed', apiError);
 
       setError(message);
-      setMessages((current) => [
-        ...current,
-        {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          content: 'ขออภัยค่ะ ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง'
-        }
-      ]);
     } finally {
       setIsLoading(false);
       console.log('submit complete');
@@ -121,7 +113,7 @@ export function ChatWindow() {
         </div>
         <div className="status-chip">
           <Sparkles size={16} />
-          <span>Mock Agent</span>
+          <span>AI Concierge</span>
         </div>
       </header>
 
